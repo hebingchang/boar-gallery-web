@@ -1,5 +1,5 @@
 import axios from "axios";
-import type { Photo, PhotoType, Response } from "../models/gallery.ts";
+import type { Photo, PhotoClusterItem, PhotoType, Response } from "../models/gallery.ts";
 
 const API_ORIGIN = "https://api.gallery.boar.ac.cn";
 
@@ -30,6 +30,14 @@ function authorizationHeader(token: string) {
 export async function getPhoto(id: number, signal?: AbortSignal) {
   const response = await axios.get<Response<Photo>>(`${API_ORIGIN}/photos/get`, {
     params: { id },
+    signal,
+  });
+  return response.data.payload;
+}
+
+export async function getPhotoClusters(countryId: number, signal?: AbortSignal): Promise<PhotoClusterItem[]> {
+  const response = await axios.get<Response<PhotoClusterItem[]>>(`${API_ORIGIN}/photos/cluster`, {
+    params: { country_id: countryId },
     signal,
   });
   return response.data.payload;

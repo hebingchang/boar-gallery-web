@@ -17,6 +17,7 @@ import {
   Marker as AppleMarker,
 } from "mapkit-react";
 import MapBox, { Marker as MapBoxMarker } from "react-map-gl/mapbox";
+import { mapboxStyleUrl } from "./mapbox_map_style.ts";
 import { MapTokenContext, MapType } from "../contexts/map_token.tsx";
 import useDarkMode from "../hooks/useDarkMode.ts";
 import type { Coordinate } from "../models/gallery.ts";
@@ -104,7 +105,7 @@ export default function LocationPickerModal({
         zoom: coordinate ? 13 : 4,
       }}
       style={{ width: "100%", height: "100%" }}
-      mapStyle={darkMode.value ? "mapbox://styles/mapbox/dark-v11" : "mapbox://styles/mapbox/streets-v12"}
+      mapStyle={mapboxStyleUrl(darkMode.value)}
       onClick={(event) => applyCoordinate({
         latitude: event.lngLat.lat,
         longitude: event.lngLat.lng,

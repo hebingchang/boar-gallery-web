@@ -4,6 +4,7 @@ import { MapTokenContext, MapType } from "../contexts/map_token.tsx";
 import useDarkMode from "../hooks/useDarkMode.ts";
 import { ColorScheme, Map as AppleMap, MapType as AppleMapType, Marker as AppleMarker } from "mapkit-react";
 import MapBox, { MapRef, Marker as MapBoxMarker } from 'react-map-gl/mapbox';
+import { applyJapaneseLabels, mapboxStyleUrl } from "./mapbox_map_style.ts";
 
 export interface DialogMapProps {
   coordinate: Coordinate
@@ -52,15 +53,11 @@ export default function DialogMap(props: DialogMapProps) {
           zoom: 10
         }}
         style={{ width: '100%', height: '100%', position: 'absolute' }}
-        mapStyle={darkmode.value ? 'mapbox://styles/mapbox/dark-v11' : 'mapbox://styles/mapbox/streets-v12'}
+        mapStyle={mapboxStyleUrl(darkmode.value)}
         ref={mapboxRef}
-        onRender={(e) => {
-          const map = e.target
-          map.getStyle()?.layers.forEach((layer) => {
-            if (layer.id.endsWith("-label")) {
-              map.setLayoutProperty(layer.id, "text-field", ["get", "name_ja"])
-            }
-          })
+        onStyleData={() => {
+          const map = mapboxRef.current?.getMap()
+          if (map) applyJapaneseLabels(map)
         }}
       >
         <MapBoxMarker

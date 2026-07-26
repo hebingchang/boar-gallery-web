@@ -1,74 +1,96 @@
-import { useContext, useEffect, useRef, useState } from "react";
-import { Country, PhotoClusterItem, Response } from "../models/gallery.ts";
+import { useCallback, useContext, useEffect, useRef, useState } from "react";
+import { Country, Photo, PhotoClusterItem } from "../models/gallery.ts";
 import axios from "axios";
-import { Card } from "@heroui/react";
-import useDarkMode from "../hooks/useDarkMode.ts";
-import { Annotation, ColorScheme, Map, MapType } from "mapkit-react";
-import { MapTokenContext } from "../contexts/map_token.tsx";
+import { MapTokenContext, MapType } from "../contexts/map_token.tsx";
+import { useNavigate } from "react-router-dom";
+import PhotoModal from "../components/photo_modal.tsx";
+import AppleClusterMap from "../components/apple_cluster_map.tsx";
+import MapboxClusterMap from "../components/mapbox_cluster_map.tsx";
+import { getPhoto, getPhotoClusters } from "../services/photo.ts";
+import { getCountries } from "../services/geo.ts";
 
 export default function ClusterPage() {
-  const darkmode = useDarkMode()
+  const navigate = useNavigate()
   const [clusterItems, setClusterItems] = useState<PhotoClusterItem[]>([])
   const [country, setCountry] = useState<Country>()
-  // const [countries, setCountries] = useState<Country[]>([])
+  const [selectedPhoto, setSelectedPhoto] = useState<Photo>()
+  const [photoModalOpen, setPhotoModalOpen] = useState(false)
   const token = useContext(MapTokenContext)
-  const appleRef = useRef<mapkit.Map | null>(null)
 
   useEffect(() => {
-    axios.get<Response<Country[]>>('https://api.gallery.boar.ac.cn/geo/countries').then((res) => {
-      // setCountries(res.data.payload)
-      setCountry(res.data.payload[0])
-    })
+    const aborter = new AbortController()
+    getCountries(aborter.signal)
+      .then((countries) => setCountry(countries[0]))
+      .catch((error) => { if (!axios.isCancel(error)) throw error })
+    return () => aborter.abort()
   }, []);
 
   useEffect(() => {
-    axios.get<Response<PhotoClusterItem[]>>(`https://api.gallery.boar.ac.cn/photos/cluster?country_id=${country?.id}`).then((res) => {
-      setClusterItems(res.data.payload)
-    })
+    if (!country) return;
+    const aborter = new AbortController()
+    getPhotoClusters(country.id, aborter.signal)
+      .then(setClusterItems)
+      .catch((error) => { if (!axios.isCancel(error)) throw error })
+    return () => aborter.abort()
   }, [country])
+
+  // The photo modal needs a full Photo (it reads metadata on first render),
+  // while the cluster feed only carries id + thumb — fetch, then open. Same
+  // pushState pattern as PhotoMasonry so closing goes back to /cluster. The
+  // in-flight guard keeps a double-click's second click event from pushing a
+  // second history entry.
+  const openingPhotoRef = useRef(false)
+  const openPhoto = useCallback((item: PhotoClusterItem) => {
+    if (openingPhotoRef.current) return
+    if (selectedPhoto?.id === item.id) {
+      // Reopening the same photo needs no refetch — the modal refreshes itself.
+      history.pushState({}, '', `/photo/${item.id}`)
+      setPhotoModalOpen(true)
+      return
+    }
+    openingPhotoRef.current = true
+    getPhoto(item.id).then((photo) => {
+      history.pushState({}, '', `/photo/${item.id}`)
+      setSelectedPhoto(photo)
+      setPhotoModalOpen(true)
+    }).finally(() => {
+      openingPhotoRef.current = false
+    })
+  }, [selectedPhoto])
+
+  const handlePhotoModalOpenChange = useCallback((nextIsOpen: boolean, path?: string) => {
+    if (nextIsOpen) return
+    setPhotoModalOpen(false)
+    if (path) navigate(path)
+    else history.back()
+  }, [navigate])
 
   if (!token?.token) return;
   if (!country) return;
 
-  return <div className='fixed inset-0 z-0 scrollbar-hide box-border'>
-    <Map
-      token={token!.token.token}
-      allowWheelToZoom
-      ref={appleRef}
-      colorScheme={darkmode.value ? ColorScheme.Dark : ColorScheme.Light}
-      mapType={MapType.MutedStandard}
-      showsZoomControl
-      initialRegion={{
-        centerLatitude: (country?.extent[3] + country?.extent[1]) / 2,
-        centerLongitude: (country?.extent[2] + country?.extent[0]) / 2,
-        latitudeDelta: country?.extent[3] - country?.extent[1],
-        longitudeDelta: country?.extent[2] - country?.extent[0],
-      }}
-    >
-      {
-        clusterItems.map((item) => {
-          if (!item.coordinate) return null;
+  const mapProps = {
+    token: token.token.token,
+    country,
+    items: clusterItems,
+    onPhotoTap: openPhoto,
+  }
 
-          return <Annotation
-            key={item.id}
-            latitude={item.coordinate.latitude}
-            longitude={item.coordinate.longitude}
-            clusteringIdentifier='1'
-          >
-            <Card
-              radius='sm'
-              className='border-none'
-            >
-              <img
-                className='object-cover w-[72px] h-[72px]'
-                src={item.thumb_file.url}
-                width={item.thumb_file.width}
-                height={item.thumb_file.height}
-              />
-            </Card>
-          </Annotation>
-        })
+  return <>
+    <div className='fixed inset-0 z-0 scrollbar-hide box-border'>
+      {
+        token.token.type === MapType.Apple ?
+          <AppleClusterMap {...mapProps}/>
+          :
+          <MapboxClusterMap {...mapProps}/>
       }
-    </Map>
-  </div>
+    </div>
+    {selectedPhoto ? (
+      <PhotoModal
+        key={selectedPhoto.id}
+        photo={selectedPhoto}
+        isOpen={photoModalOpen}
+        onOpenChange={handlePhotoModalOpenChange}
+      />
+    ) : null}
+  </>
 }

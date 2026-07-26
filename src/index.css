@@ -38,3 +38,36 @@
     font-style: normal;
     font-size: 1.5em;
 }
+
+/*
+  Map photo/cluster annotations: clustering is recomputed only at discrete
+  zoom thresholds (see cluster.tsx), so these run exactly when a merge/split
+  happens — new annotations settle in, outgoing ones fade before removal.
+*/
+@keyframes annotation-appear {
+    from {
+        opacity: 0;
+        transform: scale(0.9);
+    }
+    to {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+
+.photo-annotation {
+    animation: annotation-appear 200ms ease-out;
+    /* On the base class (not .is-exiting) so a rescued annotation fades back
+       in instead of snapping; hover scale rides the same transition. */
+    transition: opacity 160ms ease-out, transform 160ms ease-out;
+}
+
+.photo-annotation img {
+    transition: opacity 180ms ease-out;
+}
+
+.photo-annotation.is-exiting {
+    opacity: 0;
+    transform: scale(0.9);
+    pointer-events: none;
+}
