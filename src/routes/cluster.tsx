@@ -3,6 +3,8 @@ import { Country, Photo, PhotoClusterItem } from "../models/gallery.ts";
 import axios from "axios";
 import { MapTokenContext, MapType } from "../contexts/map_token.tsx";
 import { useNavigate } from "react-router-dom";
+import { useTranslation } from "react-i18next";
+import { mapkitLanguage } from "../components/mapkit_loader.ts";
 import PhotoModal from "../components/photo_modal.tsx";
 import AppleClusterMap from "../components/apple_cluster_map.tsx";
 import MapboxClusterMap from "../components/mapbox_cluster_map.tsx";
@@ -11,6 +13,7 @@ import { getCountries } from "../services/geo.ts";
 
 export default function ClusterPage() {
   const navigate = useNavigate()
+  const { i18n } = useTranslation()
   const [clusterItems, setClusterItems] = useState<PhotoClusterItem[]>([])
   const [country, setCountry] = useState<Country>()
   const [selectedPhoto, setSelectedPhoto] = useState<Photo>()
@@ -79,7 +82,9 @@ export default function ClusterPage() {
     <div className='fixed inset-0 z-0 scrollbar-hide box-border'>
       {
         token.token.type === MapType.Apple ?
-          <AppleClusterMap {...mapProps}/>
+          // MapKit only reads mapkit.language at map creation — remount on
+          // switch (the unmount cleanup destroys the old map instance)
+          <AppleClusterMap key={mapkitLanguage(i18n.resolvedLanguage ?? i18n.language)} {...mapProps}/>
           :
           <MapboxClusterMap {...mapProps}/>
       }

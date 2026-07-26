@@ -17,6 +17,12 @@ import ja from "./i18n/ja.ts";
 // @ts-expect-error
 window.global = globalThis;
 
+// keep <html lang> in sync so browsers pick the right CJK glyphs (Han
+// unification: ja text renders with Chinese glyph forms otherwise)
+i18n.on('languageChanged', (lng) => {
+  document.documentElement.lang = lng;
+});
+
 i18n
   .use(LanguageDetector)
   .use(initReactI18next)

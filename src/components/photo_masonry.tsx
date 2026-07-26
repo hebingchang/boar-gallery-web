@@ -13,6 +13,8 @@ import {
   useScroller
 } from "masonic";
 import { useNavigate, useOutletContext } from "react-router-dom";
+import { useTranslation } from "react-i18next";
+import { TbPanoramaHorizontal } from "react-icons/tb";
 
 
 export default function PhotoMasonry(props: { prefectureId?: string, cityId?: string }) {
@@ -126,6 +128,7 @@ export default function PhotoMasonry(props: { prefectureId?: string, cityId?: st
 
 const MasonryCard = ({ data, onOpenPhoto }: { data: Photo, onOpenPhoto: (photo: Photo) => void }) => {
   const isDesktop = useMediaQuery('(min-width: 960px)');
+  const { t } = useTranslation();
 
   const openPhotoModal = () => onOpenPhoto(data)
 
@@ -135,7 +138,7 @@ const MasonryCard = ({ data, onOpenPhoto }: { data: Photo, onOpenPhoto: (photo: 
     isPressable={isDesktop}
     onPress={isDesktop ? openPhotoModal : undefined}
   >
-    <CardBody className="overflow-visible p-0" onClick={isDesktop ? undefined : openPhotoModal}>
+    <CardBody className="relative overflow-visible p-0" onClick={isDesktop ? undefined : openPhotoModal}>
       <Image
         className="object-cover"
         draggable={false}
@@ -148,6 +151,16 @@ const MasonryCard = ({ data, onOpenPhoto }: { data: Photo, onOpenPhoto: (photo: 
         height={data.thumb_file.height}
         style={{ height: 'auto' }}
       />
+      {data.type === "panorama" ? (
+        <span
+          role="img"
+          aria-label={t("upload.type.panorama")}
+          title={t("upload.type.panorama")}
+          className="pointer-events-none absolute right-2 top-2 z-20 flex items-center justify-center rounded-full bg-black/40 p-1.5 text-white/90 backdrop-blur-sm"
+        >
+          <TbPanoramaHorizontal size={15}/>
+        </span>
+      ) : null}
     </CardBody>
     {
       data.metadata.city ?

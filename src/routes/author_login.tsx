@@ -1,5 +1,5 @@
 import { FormEvent, useCallback, useEffect, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import axios from "axios";
 import {
@@ -20,6 +20,7 @@ const LOGIN_URL = "https://api.gallery.boar.ac.cn/auth/login";
 
 export default function AuthorLogin() {
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const [searchParams] = useSearchParams();
   const { t } = useTranslation();
   const { isAuthenticated, login } = useAuth();
@@ -37,8 +38,11 @@ export default function AuthorLogin() {
   const finish = useCallback(() => navigate(destination, { replace: true }), [destination, navigate]);
 
   useEffect(() => {
-    if (isAuthenticated) finish();
-  }, [finish, isAuthenticated]);
+    // the page-fade exit keeps this component mounted briefly after leaving,
+    // with the live search params already cleared — the redirect must not
+    // re-fire against the foreign location and overwrite the ?next target
+    if (isAuthenticated && pathname === "/author-login") finish();
+  }, [finish, isAuthenticated, pathname]);
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();

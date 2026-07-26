@@ -10,7 +10,8 @@ import {
 } from "@heroui/react";
 import useDarkMode from "../hooks/useDarkMode.ts";
 import { TbBook, TbHome, TbLogout, TbMap, TbMoon, TbPhotoPlus, TbSun, TbUserCircle } from "react-icons/tb";
-import { Outlet, useLocation, useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
+import AnimatedOutlet from "../components/animated_outlet.tsx";
 import { LoadingContext } from "../contexts/loading";
 import { useEffect, useState } from "react";
 import { MapToken, MapTokenContext, MapType } from "../contexts/map_token.tsx";
@@ -259,7 +260,7 @@ export default function Root() {
               </Listbox>
             </aside>
             <div className='col-start-1 row-start-1 w-full min-w-0 md:pl-64'>
-              <Outlet/>
+              <AnimatedOutlet/>
             </div>
           </div>
         </main>

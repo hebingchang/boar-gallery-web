@@ -1,5 +1,6 @@
 import axios from "axios";
 import {
+  Alert,
   Button,
   Card,
   CardBody,
@@ -13,9 +14,11 @@ import {
   ModalFooter,
   ModalHeader,
   Spinner,
+  Tab,
+  Tabs,
   Textarea,
 } from "@heroui/react";
-import { FormEvent, ReactNode, useEffect, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { TbArrowLeft, TbPanoramaHorizontal, TbPhoto, TbTrash } from "react-icons/tb";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
@@ -23,10 +26,18 @@ import useAuth from "../hooks/useAuth.ts";
 import type { Photo, PhotoType, Response } from "../models/gallery.ts";
 import { buildPhotoUpdateInput, deletePhoto, getPhoto, updatePhoto } from "../services/photo.ts";
 
-type LoadStatus = "loading" | "ready" | "error" | "not-owner";
+type LoadStatus = "loading" | "ready" | "error" | "not-owner" | "not-found";
 
 function responseStatus(error: unknown) {
   return axios.isAxiosError<Response<string>>(error) ? error.response?.status : undefined;
+}
+
+// GET /photos/get surfaces a missing photo as 500 with this payload, not 404
+function isRecordNotFound(error: unknown) {
+  if (!axios.isAxiosError<Response<string>>(error)) return false;
+  const { response } = error;
+  return response?.status === 404 ||
+    (response?.status === 500 && response.data?.payload === "record not found");
 }
 
 export default function AuthorPhotoEdit() {
@@ -73,7 +84,7 @@ export default function AuthorPhotoEdit() {
       })
       .catch((error: unknown) => {
         if (axios.isCancel(error)) return;
-        setLoadStatus(responseStatus(error) === 404 ? "not-owner" : "error");
+        setLoadStatus(isRecordNotFound(error) ? "not-found" : "error");
       });
 
     return () => controller.abort();
@@ -162,7 +173,11 @@ export default function AuthorPhotoEdit() {
         <Card shadow="sm">
           <CardBody className="items-center gap-4 px-6 py-12 text-center">
             <p className="text-default-600" role="alert">
-              {t(loadStatus === "not-owner" ? "photo.manage.error.not_owner" : "photo.manage.error.load")}
+              {t(loadStatus === "not-owner"
+                ? "photo.manage.error.not_owner"
+                : loadStatus === "not-found"
+                  ? "photo.manage.error.not_found"
+                  : "photo.manage.error.load")}
             </p>
             <Button variant="bordered" onPress={backToPhoto}>{t("photo.manage.back")}</Button>
           </CardBody>
@@ -205,26 +220,38 @@ export default function AuthorPhotoEdit() {
                 onValueChange={setDescription}
               />
 
-              <fieldset disabled={isSaving || isDeleting}>
-                <legend className="mb-3 text-small font-medium">{t("upload.type.title")}</legend>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <PhotoTypeButton
-                    isSelected={photoType === "normal"}
-                    icon={<TbPhoto size={19}/>}
-                    label={t("upload.type.normal")}
-                    onPress={() => setPhotoType("normal")}
+              <div>
+                <p className="mb-3 text-small font-medium">{t("upload.type.title")}</p>
+                <Tabs
+                  fullWidth
+                  aria-label={t("upload.type.title")}
+                  selectedKey={photoType}
+                  isDisabled={isSaving || isDeleting}
+                  onSelectionChange={(key) => setPhotoType(key as PhotoType)}
+                >
+                  <Tab
+                    key="normal"
+                    title={
+                      <div className="flex items-center gap-2">
+                        <TbPhoto size={18}/>
+                        <span>{t("upload.type.normal")}</span>
+                      </div>
+                    }
                   />
-                  <PhotoTypeButton
-                    isSelected={photoType === "panorama"}
-                    icon={<TbPanoramaHorizontal size={20}/>}
-                    label={t("upload.type.panorama")}
-                    onPress={() => setPhotoType("panorama")}
+                  <Tab
+                    key="panorama"
+                    title={
+                      <div className="flex items-center gap-2">
+                        <TbPanoramaHorizontal size={18}/>
+                        <span>{t("upload.type.panorama")}</span>
+                      </div>
+                    }
                   />
-                </div>
+                </Tabs>
                 <p className="mt-3 text-tiny text-default-500">{t("photo.manage.type_hint")}</p>
-              </fieldset>
+              </div>
 
-              {saveError ? <p className="text-small text-danger" role="alert">{saveError}</p> : null}
+              {saveError ? <Alert color="danger" description={saveError}/> : null}
             </CardBody>
             <CardFooter className="justify-end border-t border-default-100 px-5 py-4 sm:px-6">
               <Button color="primary" type="submit" isLoading={isSaving} isDisabled={isDeleting}>
@@ -272,7 +299,7 @@ export default function AuthorPhotoEdit() {
           <ModalHeader>{t("photo.manage.delete_confirm_title")}</ModalHeader>
           <ModalBody>
             <p className="text-default-600">{t("photo.manage.delete_confirm_description")}</p>
-            {deleteError ? <p className="text-small text-danger" role="alert">{deleteError}</p> : null}
+            {deleteError ? <Alert color="danger" description={deleteError}/> : null}
           </ModalBody>
           <ModalFooter>
             <Button variant="light" isDisabled={isDeleting} onPress={() => setIsDeleteOpen(false)}>
@@ -285,34 +312,5 @@ export default function AuthorPhotoEdit() {
         </ModalContent>
       </Modal>
     </div>
-  );
-}
-
-interface PhotoTypeButtonProps {
-  icon: ReactNode;
-  isSelected: boolean;
-  label: string;
-  onPress: () => void;
-}
-
-function PhotoTypeButton({ icon, isSelected, label, onPress }: PhotoTypeButtonProps) {
-  return (
-    <button
-      type="button"
-      className={`flex items-center gap-3 rounded-xl border p-4 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
-        isSelected
-          ? "border-primary bg-primary-50/70 dark:bg-primary-100/10"
-          : "border-default-200 hover:border-default-400 hover:bg-default-50"
-      }`}
-      aria-pressed={isSelected}
-      onClick={onPress}
-    >
-      <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${
-        isSelected ? "bg-primary text-primary-foreground" : "bg-default-100 text-default-600"
-      }`}>
-        {icon}
-      </span>
-      <span className="font-semibold">{label}</span>
-    </button>
   );
 }

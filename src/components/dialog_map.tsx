@@ -4,7 +4,9 @@ import { MapTokenContext, MapType } from "../contexts/map_token.tsx";
 import useDarkMode from "../hooks/useDarkMode.ts";
 import { ColorScheme, Map as AppleMap, MapType as AppleMapType, Marker as AppleMarker } from "mapkit-react";
 import MapBox, { MapRef, Marker as MapBoxMarker } from 'react-map-gl/mapbox';
-import { applyJapaneseLabels, mapboxStyleUrl } from "./mapbox_map_style.ts";
+import { applyLocalizedLabels, mapboxStyleUrl } from "./mapbox_map_style.ts";
+import { loadMapkit, mapkitLanguage } from "./mapkit_loader.ts";
+import { useTranslation } from "react-i18next";
 
 export interface DialogMapProps {
   coordinate: Coordinate
@@ -15,6 +17,7 @@ export default function DialogMap(props: DialogMapProps) {
   const appleRef = useRef<mapkit.Map | null>(null)
   const mapboxRef = useRef<MapRef>(null)
   const darkmode = useDarkMode()
+  const { i18n } = useTranslation()
 
   useEffect(() => {
     if (appleRef && appleRef.current) {
@@ -29,7 +32,9 @@ export default function DialogMap(props: DialogMapProps) {
   return (
     token!.token.type === MapType.Apple ?
       <AppleMap
+        key={mapkitLanguage(i18n.resolvedLanguage ?? i18n.language)}
         token={token!.token.token}
+        load={loadMapkit}
         allowWheelToZoom
         initialRegion={{
           centerLatitude: props.coordinate.latitude,
@@ -57,7 +62,7 @@ export default function DialogMap(props: DialogMapProps) {
         ref={mapboxRef}
         onStyleData={() => {
           const map = mapboxRef.current?.getMap()
-          if (map) applyJapaneseLabels(map)
+          if (map) applyLocalizedLabels(map)
         }}
       >
         <MapBoxMarker

@@ -1,5 +1,6 @@
 import axios from "axios";
 import {
+  Alert,
   Button,
   Card,
   CardBody,
@@ -7,8 +8,12 @@ import {
   Chip,
   DatePicker,
   Divider,
+  Image,
   Input,
   Progress,
+  Spinner,
+  Tab,
+  Tabs,
 } from "@heroui/react";
 import {
   ChangeEvent,
@@ -20,7 +25,7 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 import {
-  TbCheck,
+  TbCircleCheck,
   TbCloudUpload,
   TbMapPin,
   TbPanoramaHorizontal,
@@ -296,7 +301,7 @@ export default function AuthorUpload() {
       .finally(() => setIsReadingHdr(false));
   };
 
-  const handleDrop = (event: DragEvent<HTMLButtonElement>) => {
+  const handleDrop = (event: DragEvent<HTMLDivElement>) => {
     event.preventDefault();
     void selectPhoto(event.dataTransfer.files?.[0]);
   };
@@ -365,17 +370,15 @@ export default function AuthorUpload() {
   };
 
   return (
-    <div className="px-4 pb-20 pt-6 sm:px-6 sm:pt-10">
+    <div className="mx-auto max-w-3xl px-4 pb-20 pt-6 sm:px-6 sm:pt-10">
       <div className="mb-8">
         <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{t("upload.title")}</h1>
       </div>
 
       {photoId !== undefined ? (
-        <Card className="border border-success-200 bg-success-50/60 dark:bg-success-100/10" shadow="sm">
+        <Card shadow="sm">
           <CardBody className="items-center gap-4 px-6 py-12 text-center">
-            <span className="flex h-14 w-14 items-center justify-center rounded-full bg-success text-success-foreground">
-              <TbCheck size={30}/>
-            </span>
+            <TbCircleCheck className="text-success" size={56} strokeWidth={1.5} aria-hidden="true"/>
             <div>
               <h2 className="text-2xl font-bold">{t("upload.success.title")}</h2>
               <p className="mt-2 text-default-500">{t("upload.success.description")}</p>
@@ -384,7 +387,7 @@ export default function AuthorUpload() {
               <Button color="primary" onPress={() => navigate(`/photo/${photoId}`)}>
                 {t("upload.success.view")}
               </Button>
-              <Button variant="bordered" startContent={<TbPlus size={18}/>} onPress={reset}>
+              <Button variant="flat" startContent={<TbPlus size={18}/>} onPress={reset}>
                 {t("upload.success.another")}
               </Button>
             </div>
@@ -393,50 +396,36 @@ export default function AuthorUpload() {
       ) : (
         <div className="space-y-5">
           <Card shadow="sm">
-            <CardHeader className="flex-col items-start px-5 pb-2 pt-5 sm:px-6">
+            <CardHeader className="flex-col items-start px-5 pb-0 pt-5 sm:px-6">
               <h2 className="text-xl font-bold">{t("upload.type.title")}</h2>
             </CardHeader>
-            <CardBody className="grid gap-3 px-5 pb-6 sm:grid-cols-2 sm:px-6">
-              <button
-                type="button"
-                className={`flex items-start gap-3 rounded-xl border p-4 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
-                  photoType === "normal"
-                    ? "border-primary bg-primary-50/70 dark:bg-primary-100/10"
-                    : "border-default-200 hover:border-default-400 hover:bg-default-50"
-                }`}
-                aria-pressed={photoType === "normal"}
-                disabled={isBusy}
-                onClick={() => selectPhotoType("normal")}
+            <CardBody className="px-5 pb-6 pt-4 sm:px-6">
+              <Tabs
+                fullWidth
+                aria-label={t("upload.type.title")}
+                selectedKey={photoType}
+                isDisabled={isBusy}
+                onSelectionChange={(key) => selectPhotoType(key as PhotoType)}
               >
-                <span className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${
-                  photoType === "normal" ? "bg-primary text-primary-foreground" : "bg-default-100 text-default-600"
-                }`}>
-                  <TbPhoto size={19}/>
-                </span>
-                <span>
-                  <span className="block font-semibold">{t("upload.type.normal")}</span>
-                </span>
-              </button>
-              <button
-                type="button"
-                className={`flex items-start gap-3 rounded-xl border p-4 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
-                  photoType === "panorama"
-                    ? "border-primary bg-primary-50/70 dark:bg-primary-100/10"
-                    : "border-default-200 hover:border-default-400 hover:bg-default-50"
-                }`}
-                aria-pressed={photoType === "panorama"}
-                disabled={isBusy}
-                onClick={() => selectPhotoType("panorama")}
-              >
-                <span className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${
-                  photoType === "panorama" ? "bg-primary text-primary-foreground" : "bg-default-100 text-default-600"
-                }`}>
-                  <TbPanoramaHorizontal size={20}/>
-                </span>
-                <span>
-                  <span className="block font-semibold">{t("upload.type.panorama")}</span>
-                </span>
-              </button>
+                <Tab
+                  key="normal"
+                  title={
+                    <div className="flex items-center gap-2">
+                      <TbPhoto size={18}/>
+                      <span>{t("upload.type.normal")}</span>
+                    </div>
+                  }
+                />
+                <Tab
+                  key="panorama"
+                  title={
+                    <div className="flex items-center gap-2">
+                      <TbPanoramaHorizontal size={18}/>
+                      <span>{t("upload.type.panorama")}</span>
+                    </div>
+                  }
+                />
+              </Tabs>
             </CardBody>
           </Card>
 
@@ -454,44 +443,50 @@ export default function AuthorUpload() {
                 onChange={handlePhotoChange}
               />
               {source ? (
-                <div className="grid gap-5 sm:grid-cols-[minmax(180px,280px)_1fr] sm:items-center">
-                  <div className="aspect-[4/3] overflow-hidden rounded-xl bg-default-100">
-                    <img className="h-full w-full object-contain" src={previewUrl} alt=""/>
-                  </div>
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2 text-primary">
-                      <TbPhoto size={20}/>
-                      <p className="truncate font-semibold text-foreground">{source.name}</p>
-                    </div>
+                <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
+                  <Image
+                    alt={source.name}
+                    src={previewUrl}
+                    radius="lg"
+                    className="h-40 w-56 bg-default-100 object-contain"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-semibold">{source.name}</p>
                     <p className="mt-1 text-small text-default-500">{formatBytes(source.size)}</p>
-                    <Button
-                      className="mt-4"
-                      size="sm"
-                      variant="bordered"
-                      isDisabled={isBusy}
-                      onPress={() => photoInputRef.current?.click()}
-                    >
-                      {t("upload.source.replace")}
-                    </Button>
-                    {isReadingExif ? (
-                      <p className="mt-3 text-small text-default-500">{t("upload.source.reading_exif")}</p>
-                    ) : null}
+                    <div className="mt-4 flex flex-wrap items-center gap-3">
+                      <Button
+                        size="sm"
+                        variant="flat"
+                        isDisabled={isBusy}
+                        onPress={() => photoInputRef.current?.click()}
+                      >
+                        {t("upload.source.replace")}
+                      </Button>
+                      {isReadingExif ? (
+                        <div className="flex items-center gap-2 text-small text-default-500">
+                          <Spinner size="sm" color="current"/>
+                          {t("upload.source.reading_exif")}
+                        </div>
+                      ) : null}
+                    </div>
                   </div>
                 </div>
               ) : (
-                <button
-                  type="button"
-                  className="flex min-h-56 w-full flex-col items-center justify-center rounded-xl border-2 border-dashed border-default-300 bg-default-50/60 px-6 text-center transition-colors hover:border-primary hover:bg-primary-50/30 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-                  onClick={() => photoInputRef.current?.click()}
-                  onDragOver={(event) => event.preventDefault()}
-                  onDrop={handleDrop}
-                >
-                  <span className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-primary-100 text-primary">
-                    <TbCloudUpload size={25}/>
-                  </span>
-                  <span className="font-semibold">{t("upload.source.choose")}</span>
-                  <span className="mt-2 text-small text-default-500">{t("upload.source.formats")}</span>
-                </button>
+                <div onDragOver={(event) => event.preventDefault()} onDrop={handleDrop}>
+                  <Card
+                    isPressable
+                    isDisabled={isBusy}
+                    shadow="none"
+                    className="w-full border-2 border-dashed border-default-300 bg-default-50"
+                    onPress={() => photoInputRef.current?.click()}
+                  >
+                    <CardBody className="items-center gap-1 py-12 text-center">
+                      <TbCloudUpload className="mb-2 text-default-400" size={40} aria-hidden="true"/>
+                      <span className="font-medium">{t("upload.source.choose")}</span>
+                      <span className="text-small text-default-500">{t("upload.source.formats")}</span>
+                    </CardBody>
+                  </Card>
+                </div>
               )}
             </CardBody>
           </Card>
@@ -500,7 +495,6 @@ export default function AuthorUpload() {
             <Card shadow="sm">
               <CardHeader className="flex-col items-start px-5 pb-2 pt-5 sm:px-6">
                 <div className="flex items-center gap-2">
-                  <TbPanoramaHorizontal className="text-primary" size={21}/>
                   <h2 className="text-xl font-bold">{t("upload.panorama_thumb.title")}</h2>
                   <Chip size="sm" color="danger" variant="flat">{t("upload.required")}</Chip>
                 </div>
@@ -589,7 +583,6 @@ export default function AuthorUpload() {
                 <div className="mb-4 mt-6 flex flex-wrap items-center justify-between gap-3">
                   <h4 className="text-small font-semibold">{t("upload.location.coordinates")}</h4>
                   <Button
-                    className="dark:data-[disabled=true]:text-default-600 dark:data-[disabled=true]:opacity-70"
                     size="sm"
                     variant="flat"
                     color="primary"
@@ -613,53 +606,54 @@ export default function AuthorUpload() {
             <Card shadow="sm">
               <CardHeader className="flex-col items-start px-5 pb-2 pt-5 sm:px-6">
                 <div className="flex items-center gap-2">
-                  <TbSparkles className="text-warning" size={20}/>
-                <h2 className="text-xl font-bold">{t("upload.hdr.title")}</h2>
-                <Chip size="sm" variant="flat">{t("upload.optional")}</Chip>
-              </div>
-              <p className="text-small text-default-500">{t("upload.hdr.description")}</p>
-            </CardHeader>
-            <CardBody className="px-5 pb-6 sm:px-6">
-              <input ref={hdrInputRef} type="file" accept="image/avif,.avif" className="hidden" onChange={handleHdrChange}/>
-              {hdr ? (
-                <Chip
-                  variant="flat"
-                  color="warning"
-                  onClose={isBusy ? undefined : () => setHdr(undefined)}
-                >
-                  {hdr.name} · {formatBytes(hdr.size)}
-                </Chip>
-              ) : (
-                <Button
-                  variant="bordered"
-                  isLoading={isReadingHdr}
-                  isDisabled={!source || isBusy}
-                  onPress={() => hdrInputRef.current?.click()}
-                >
-                  {t("upload.hdr.choose")}
-                </Button>
-              )}
+                  <h2 className="text-xl font-bold">{t("upload.hdr.title")}</h2>
+                  <Chip size="sm" variant="flat">{t("upload.optional")}</Chip>
+                </div>
+                <p className="text-small text-default-500">{t("upload.hdr.description")}</p>
+              </CardHeader>
+              <CardBody className="items-start px-5 pb-6 sm:px-6">
+                <input ref={hdrInputRef} type="file" accept="image/avif,.avif" className="hidden" onChange={handleHdrChange}/>
+                {hdr ? (
+                  <Chip
+                    className="max-w-full min-w-0"
+                    classNames={{ content: "truncate" }}
+                    variant="flat"
+                    color="warning"
+                    onClose={isBusy ? undefined : () => setHdr(undefined)}
+                  >
+                    {hdr.name} · {formatBytes(hdr.size)}
+                  </Chip>
+                ) : (
+                  <Button
+                    variant="flat"
+                    startContent={<TbSparkles size={18}/>}
+                    isLoading={isReadingHdr}
+                    isDisabled={!source || isBusy}
+                    onPress={() => hdrInputRef.current?.click()}
+                  >
+                    {t("upload.hdr.choose")}
+                  </Button>
+                )}
               </CardBody>
             </Card>
           ) : null}
 
           {progress ? (
             <Card shadow="sm">
-              <CardBody className="gap-3 px-5 py-5 sm:px-6">
-                <div className="flex items-center justify-between gap-4 text-small">
-                  <span className="font-medium">{t(`upload.stage.${progress.stage}`)}</span>
-                  <span className="tabular-nums text-default-500">{progress.percent}%</span>
-                </div>
-                <Progress aria-label={t(`upload.stage.${progress.stage}`)} value={progress.percent} color="primary"/>
+              <CardBody className="gap-2 px-5 py-5 sm:px-6">
+                <Progress
+                  label={t(`upload.stage.${progress.stage}`)}
+                  value={progress.percent}
+                  showValueLabel
+                  color="primary"
+                />
                 <p className="text-tiny text-default-500">{t("upload.progress_notice")}</p>
               </CardBody>
             </Card>
           ) : null}
 
           {errorMessage ? (
-            <p className="rounded-xl bg-danger-50 px-4 py-3 text-small text-danger dark:bg-danger-100/10" role="alert">
-              {errorMessage}
-            </p>
+            <Alert color="danger" description={errorMessage}/>
           ) : null}
 
           <div className="flex flex-col items-stretch gap-3 px-1 py-2 sm:flex-row sm:items-center sm:justify-between">

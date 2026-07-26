@@ -293,7 +293,6 @@ export default function PlaceSelector({
               />
             </div>
             <Button
-              className="dark:data-[disabled=true]:text-default-600 dark:data-[disabled=true]:opacity-70"
               variant="flat"
               color="primary"
               isDisabled={isCreating}

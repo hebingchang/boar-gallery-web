@@ -15,6 +15,7 @@ import { AuthProvider } from "./contexts/auth_provider.tsx";
 import AuthorLogin from "./routes/author_login.tsx";
 
 const AuthorUpload = lazy(() => import("./routes/author_upload.tsx"));
+const AuthorPhotoEdit = lazy(() => import("./routes/author_photo_edit.tsx"));
 
 function App() {
   const navigate = useNavigate();
@@ -42,6 +43,14 @@ function App() {
               <Route path="shuin" element={<ShuinList/>}/>
               <Route path="cluster" element={<Mapkit/>}/>
               <Route path="photo/:id" element={<Photo/>}/>
+              <Route
+                path="photo/:id/edit"
+                element={
+                  <Suspense fallback={<div className="flex min-h-64 items-center justify-center"><Spinner/></div>}>
+                    <AuthorPhotoEdit/>
+                  </Suspense>
+                }
+              />
               <Route path="shuin/:id" element={<ShuinPage/>}/>
               <Route path="prefecture/:prefectureId" element={<Prefecture/>}/>
               <Route path="prefecture/:prefectureId/city/:cityId" element={<Prefecture/>}/>

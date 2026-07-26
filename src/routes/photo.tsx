@@ -1,4 +1,4 @@
-import { useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { lazy, Suspense, useEffect, useState, cloneElement, MouseEvent } from "react";
 import { Photo, Response } from "../models/gallery.ts";
 import axios from "axios";
@@ -25,15 +25,19 @@ import { useTranslation } from "react-i18next";
 import CameraName from "../components/camera_name.tsx";
 import PanoramaLoadingFallback from "../components/panorama_loading_fallback.tsx";
 import { RxQuestionMarkCircled } from "react-icons/rx";
+import { TbPencil } from "react-icons/tb";
 import Zoom from 'react-medium-image-zoom'
+import useAuth from "../hooks/useAuth.ts";
 
 const PanoramaViewer = lazy(() => import("../components/panorama_viewer.tsx"));
 
 export default function PhotoPage() {
   const { id } = useParams()
+  const navigate = useNavigate()
   const [photo, setPhoto] = useState<Photo>()
   const isDesktop = useMediaQuery('(min-width: 960px)');
   const { t } = useTranslation()
+  const { session } = useAuth();
   const [showHDR, setShowHDR] = useState(false);
 
   useEffect(() => {
@@ -51,8 +55,17 @@ export default function PhotoPage() {
 
   return (
     <div className='scrollbar-hide px-[10px] md:px-[20px] box-content pt-4 pb-12'>
-      <div className='text-5xl mb-8 md:mb-12 ml-2 pt-2'>
-        #{id}
+      <div className='mb-8 md:mb-12 ml-2 pt-2 flex items-center justify-between gap-4'>
+        <div className='text-5xl'>#{id}</div>
+        {session && photo.author && session.author.id === photo.author.id ? (
+          <Button
+            variant="flat"
+            startContent={<TbPencil size={18}/>}
+            onPress={() => navigate(`/photo/${photo.id}/edit`)}
+          >
+            {t('photo.edit')}
+          </Button>
+        ) : null}
       </div>
 
       <Card

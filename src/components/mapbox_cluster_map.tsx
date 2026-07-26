@@ -3,7 +3,7 @@ import { PhotoClusterItem } from "../models/gallery.ts";
 import useDarkMode from "../hooks/useDarkMode.ts";
 import MapBox, { MapRef } from "react-map-gl/mapbox";
 import mapboxgl from "mapbox-gl";
-import { applyJapaneseLabels, mapboxStyleUrl } from "./mapbox_map_style.ts";
+import { applyLocalizedLabels, mapboxStyleUrl } from "./mapbox_map_style.ts";
 import {
   ClusterController,
   ClusterMapProps,
@@ -95,7 +95,7 @@ export default function MapboxClusterMap({ token, country, items, onPhotoTap }: 
 
   const handleStyleData = useCallback(() => {
     const map = mapRef.current?.getMap()
-    if (map) applyJapaneseLabels(map)
+    if (map) applyLocalizedLabels(map)
   }, [])
 
   return <MapBox

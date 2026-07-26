@@ -128,6 +128,14 @@ function largestPart(geometry: MultiPolygon): MultiPolygon {
   return part
 }
 
+// canvas text does not inherit <html lang>, so the glyph forms of Han-unified
+// kanji must be picked by the font stack itself; latin stays on SF Pro. The
+// prefecture names are Japanese, hence the ja stack for non-Chinese UIs too.
+const LABEL_FONT_STACKS = {
+  zh: '"SF Pro SC","SF Pro Display","SF Pro Icons","PingFang SC","Helvetica Neue","Helvetica","Arial",sans-serif',
+  ja: '"SF Pro Display","SF Pro Icons","Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic","Meiryo","Helvetica Neue","Helvetica","Arial",sans-serif',
+}
+
 // reusable style objects per feature: animation frames only mutate colors and
 // the label font instead of allocating new Style/Fill/Stroke/Text objects for
 // every feature on every frame
@@ -199,7 +207,7 @@ export default function MapPage() {
   const theme = useRef<{ palette: MapPalette, dark: boolean }>({ palette: FALLBACK_PALETTE, dark: false })
   const repaint = useRef<(() => void) | null>(null)
   const navigate = useNavigate()
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
 
   // the nested photo-list route renders on top of the map; while it is open
   // the map stays mounted underneath as a dimmed, frozen background
@@ -251,6 +259,15 @@ export default function MapPage() {
     // tip rather than showing a stale tone; the next hover recolors it
     setTicket(null)
   }, [darkmode.value, resolveTheme])
+
+  // a language switch only swaps the label font stack (glyph forms) and
+  // repaints the canvas instead of rebuilding the map
+  const mapLang = i18n.resolvedLanguage ?? i18n.language
+  const langRef = useRef(mapLang)
+  useEffect(() => {
+    langRef.current = mapLang
+    repaint.current?.()
+  }, [mapLang])
 
   useEffect(() => {
     if (ticket) lastTicket.current = ticket
@@ -337,15 +354,17 @@ export default function MapPage() {
       }
 
       // labels grow gently as the view zooms in; the font string is rebuilt
-      // only when the rounded size actually changes (it is asked for by every
-      // feature on every animation frame)
+      // only when the rounded size or the label language actually changes (it
+      // is asked for by every feature on every animation frame)
       let labelFontSize = ''
+      let labelFontLang = ''
       let labelFontValue = ''
       const labelFont = (resolution: number) => {
         const size = Math.min(16, Math.max(12.5, 13 * Math.pow(restingResolution / resolution, 0.12))).toFixed(1)
-        if (size !== labelFontSize) {
+        if (size !== labelFontSize || langRef.current !== labelFontLang) {
           labelFontSize = size
-          labelFontValue = `${size}px "SF Pro SC","SF Pro Display","SF Pro Icons","PingFang SC","Helvetica Neue","Helvetica","Arial",sans-serif`
+          labelFontLang = langRef.current
+          labelFontValue = `${size}px ${LABEL_FONT_STACKS[langRef.current.startsWith('zh') ? 'zh' : 'ja']}`
         }
         return labelFontValue
       }
@@ -813,6 +832,9 @@ export default function MapPage() {
           // the map outlives the navigation now — a stale timer id would
           // swallow every later click
           navTimer = 0
+          // the page-fade exit delays teardown past the URL change; an armed
+          // click must not override wherever the user just navigated
+          if (!/^\/map(\/|$)/.test(window.location.pathname)) return
           navigateRef.current(`/map/prefecture/${id}`)
         }, NAV_DELAY_MS)
       })
@@ -857,7 +879,10 @@ export default function MapPage() {
     if (!overlayActive) return
     const onKeyDown = (e: KeyboardEvent) => {
       // dialogs and popovers prevent-default the Escapes they consume
-      if (e.key === 'Escape' && !e.defaultPrevented) navigateRef.current('/map')
+      if (e.key !== 'Escape' || e.defaultPrevented) return
+      // the page-fade exit keeps this listener alive briefly after leaving /map
+      if (!/^\/map(\/|$)/.test(window.location.pathname)) return
+      navigateRef.current('/map')
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)

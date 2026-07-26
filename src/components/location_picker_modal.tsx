@@ -7,7 +7,7 @@ import {
   ModalHeader,
   Spinner,
 } from "@heroui/react";
-import { useContext, useEffect, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { TbMapPin } from "react-icons/tb";
 import {
@@ -16,8 +16,9 @@ import {
   MapType as AppleMapType,
   Marker as AppleMarker,
 } from "mapkit-react";
-import MapBox, { Marker as MapBoxMarker } from "react-map-gl/mapbox";
-import { mapboxStyleUrl } from "./mapbox_map_style.ts";
+import MapBox, { MapRef, Marker as MapBoxMarker } from "react-map-gl/mapbox";
+import { applyLocalizedLabels, mapboxStyleUrl } from "./mapbox_map_style.ts";
+import { loadMapkit, mapkitLanguage } from "./mapkit_loader.ts";
 import { MapTokenContext, MapType } from "../contexts/map_token.tsx";
 import useDarkMode from "../hooks/useDarkMode.ts";
 import type { Coordinate } from "../models/gallery.ts";
@@ -46,9 +47,10 @@ export default function LocationPickerModal({
   onConfirm,
   onClear,
 }: LocationPickerModalProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const darkMode = useDarkMode();
   const mapToken = useContext(MapTokenContext)?.token;
+  const mapboxRef = useRef<MapRef>(null);
   const [selectedCoordinate, setSelectedCoordinate] = useState<Coordinate>();
 
   useEffect(() => {
@@ -70,8 +72,9 @@ export default function LocationPickerModal({
     </div>
   ) : mapToken.type === MapType.Apple ? (
     <AppleMap
-      key={coordinateKey(coordinate)}
+      key={`${coordinateKey(coordinate)}:${mapkitLanguage(i18n.resolvedLanguage ?? i18n.language)}`}
       token={mapToken.token}
+      load={loadMapkit}
       allowWheelToZoom
       initialRegion={{
         centerLatitude: initialCenter.latitude,
@@ -106,6 +109,11 @@ export default function LocationPickerModal({
       }}
       style={{ width: "100%", height: "100%" }}
       mapStyle={mapboxStyleUrl(darkMode.value)}
+      ref={mapboxRef}
+      onStyleData={() => {
+        const map = mapboxRef.current?.getMap();
+        if (map) applyLocalizedLabels(map);
+      }}
       onClick={(event) => applyCoordinate({
         latitude: event.lngLat.lat,
         longitude: event.lngLat.lng,

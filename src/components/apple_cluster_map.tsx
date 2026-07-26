@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef } from "react";
 import { PhotoClusterItem } from "../models/gallery.ts";
 import useDarkMode from "../hooks/useDarkMode.ts";
 import { Map as AppleMap, ColorScheme, MapType } from "mapkit-react";
+import { loadMapkit } from "./mapkit_loader.ts";
 import {
   ClusterController,
   ClusterMapProps,
@@ -170,6 +171,7 @@ export default function AppleClusterMap({ token, country, items, onPhotoTap }: C
 
   return <AppleMap
     token={token}
+    load={loadMapkit}
     allowWheelToZoom
     ref={handleMapRef}
     onRegionChangeStart={regionChangeStart}
