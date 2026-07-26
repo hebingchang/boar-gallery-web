@@ -1,9 +1,10 @@
 import PhotoMasonry from "../components/photo_masonry.tsx";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useOutletContext, useParams } from "react-router-dom";
 import { useEffect, useState } from "react";
 import axios from "axios";
 import { Prefecture, Response } from "../models/gallery.ts";
-import { Chip, Select, SelectItem } from "@heroui/react";
+import { Button, Chip, Select, SelectItem } from "@heroui/react";
+import { TbMap } from "react-icons/tb";
 import { useTranslation } from "react-i18next";
 
 export default function PrefecturePage() {
@@ -11,6 +12,10 @@ export default function PrefecturePage() {
   const [prefecture, setPrefecture] = useState<Prefecture>()
   const { t } = useTranslation()
   const navigate = useNavigate();
+  // set when this page is the overlay riding on the map route; navigation then
+  // stays under /map so the map keeps living underneath
+  const overlay = useOutletContext<{ inMap?: boolean } | undefined>()
+  const base = overlay?.inMap ? '/map' : ''
 
   useEffect(() => {
     axios.get<Response<Prefecture>>('https://api.gallery.boar.ac.cn/geo/prefecture', {
@@ -26,6 +31,19 @@ export default function PrefecturePage() {
   if (!prefecture) return;
 
   return <div className='px-2 pt-4 pb-12'>
+    {
+      overlay?.inMap &&
+      <Button
+        size='sm'
+        variant='flat'
+        className='ml-2 mt-1 mb-2'
+        startContent={<TbMap size={16}/>}
+        onPress={() => navigate('/map')}
+      >
+        {t('map.back_to_map')}
+      </Button>
+    }
+
     <div className='text-5xl mb-4 md:mb-6 ml-2 pt-2'>
       {prefecture.name}
     </div>
@@ -33,9 +51,9 @@ export default function PrefecturePage() {
     <div className='mb-8 md:mb-12'>
       <Select label={t('prefecture.city')} selectedKeys={[params.cityId ?? '0']} onChange={(e) => {
         if (e.target.value === '0') {
-          navigate(`/prefecture/${params.prefectureId}`)
+          navigate(`${base}/prefecture/${params.prefectureId}`)
         } else {
-          navigate(`/prefecture/${params.prefectureId}/city/${e.target.value}`)
+          navigate(`${base}/prefecture/${params.prefectureId}/city/${e.target.value}`)
         }
       }}>
         {[{

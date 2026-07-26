@@ -35,7 +35,10 @@ function App() {
                   </Suspense>
                 }
               />
-              <Route path="map" element={<Map/>}/>
+              <Route path="map" element={<Map/>}>
+                <Route path="prefecture/:prefectureId" element={<Prefecture/>}/>
+                <Route path="prefecture/:prefectureId/city/:cityId" element={<Prefecture/>}/>
+              </Route>
               <Route path="shuin" element={<ShuinList/>}/>
               <Route path="cluster" element={<Mapkit/>}/>
               <Route path="photo/:id" element={<Photo/>}/>

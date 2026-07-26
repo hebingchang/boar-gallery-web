@@ -12,7 +12,7 @@ import {
   usePositioner,
   useScroller
 } from "masonic";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useOutletContext } from "react-router-dom";
 
 
 export default function PhotoMasonry(props: { prefectureId?: string, cityId?: string }) {
@@ -22,6 +22,9 @@ export default function PhotoMasonry(props: { prefectureId?: string, cityId?: st
   const loadedIndex = useRef<{ startIndex: number, stopIndex: number }[]>([]);
   const { isOpen, onOpen, onClose } = useDisclosure();
   const navigate = useNavigate()
+  // present when this masonry renders inside the /map photo-list overlay:
+  // place links must then stay under /map so the map keeps living underneath
+  const overlay = useOutletContext<{ inMap?: boolean } | undefined>()
 
   const containerRef = useRef(null);
   const [windowWidth, height] = useWindowSize();
@@ -88,11 +91,11 @@ export default function PhotoMasonry(props: { prefectureId?: string, cityId?: st
 
     onClose()
     if (path) {
-      navigate(path)
+      navigate(overlay?.inMap && path.startsWith('/prefecture') ? `/map${path}` : path)
     } else {
       history.back()
     }
-  }, [navigate, onClose])
+  }, [navigate, onClose, overlay])
 
   const masonry = useMasonry({
     positioner,

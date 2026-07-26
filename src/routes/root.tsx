@@ -10,7 +10,7 @@ import {
 } from "@heroui/react";
 import useDarkMode from "../hooks/useDarkMode.ts";
 import { TbBook, TbHome, TbLogout, TbMap, TbMoon, TbPhotoPlus, TbSun, TbUserCircle } from "react-icons/tb";
-import { Outlet, useNavigate } from "react-router-dom";
+import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { LoadingContext } from "../contexts/loading";
 import { useEffect, useState } from "react";
 import { MapToken, MapTokenContext, MapType } from "../contexts/map_token.tsx";
@@ -54,7 +54,17 @@ export default function Root() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const { t, i18n } = useTranslation()
   const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const isMapPage = pathname === '/map' || pathname.startsWith('/map/') || pathname === '/cluster';
   const { session, logout } = useAuth();
+  const sidebarFooter = <div className='-mx-1'>
+    <Divider className='mt-4 mb-4'/>
+
+    <div className='text-tiny text-default-300 px-4'>
+      <p>{t('copyright.reserved', { year: moment().year() })}</p>
+      <p className='mt-2'>{t('copyright.description')}</p>
+    </div>
+  </div>;
 
   return (
     <MapTokenContext.Provider value={{ token, setToken }}>
@@ -206,18 +216,28 @@ export default function Root() {
           </Navbar>
 
           <div
-            className="mx-auto max-w-[1024px] flex"
+            className="mx-auto grid w-full max-w-[1024px] grid-cols-1"
             style={{ minHeight: 'calc(100dvh - 4rem)' }}
           >
-            <div className="max-w-64 hidden md:flex flex-col sticky top-20 h-full shrink-0">
-              <Listbox>
+            <aside className="sticky top-20 z-20 col-start-1 row-start-1 hidden w-64 self-start flex-col md:flex">
+              <Listbox
+                aria-label="Boar Gallery"
+                variant="flat"
+                bottomContent={sidebarFooter}
+                classNames={{
+                  base: `rounded-large pb-4 transition-[background-color,box-shadow,backdrop-filter] duration-300 ease-out motion-reduce:transition-none ${
+                    isMapPage
+                      ? 'bg-content1/80 shadow-medium backdrop-blur-md'
+                      : 'bg-transparent shadow-none backdrop-blur-none'
+                  }`
+                }}
+              >
                 {
                   [...routes.map((r) => (
                     <ListboxItem
                       key={r.route}
                       href={r.route}
                       className="px-4 py-3"
-                      variant="flat"
                       startContent={r.icon}
                     >
                       <p className="text-medium font-bold">{t(r.text)}</p>
@@ -230,7 +250,6 @@ export default function Root() {
                         navigate(`/photo/${id}`)
                       }}
                       className="px-4 py-3"
-                      variant="flat"
                       startContent={<FaDice size={22}/>}
                     >
                       <p className="text-medium font-bold">{t('sidebar.lucky')}</p>
@@ -238,15 +257,8 @@ export default function Root() {
                   ]
                 }
               </Listbox>
-
-              <Divider className='mt-4 mb-4'/>
-
-              <div className='text-tiny text-default-300 px-4'>
-                <p>{t('copyright.reserved', { year: moment().year() })}</p>
-                <p className='mt-2'>{t('copyright.description')}</p>
-              </div>
-            </div>
-            <div className='min-w-0' style={{ flex: '1 1 auto' }}>
+            </aside>
+            <div className='col-start-1 row-start-1 w-full min-w-0 md:pl-64'>
               <Outlet/>
             </div>
           </div>

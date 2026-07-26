@@ -116,6 +116,7 @@ export default {
 
     "map.countries": "国家 / 地区",
     "map.select_country": "请选择一个国家或地区",
+    "map.back_to_map": "返回地图",
 
     "unknown_lens": "未知镜头",
 

@@ -116,6 +116,7 @@ export default {
 
     "map.countries": "国・地域",
     "map.select_country": "国・地域を選択してください",
+    "map.back_to_map": "地図に戻る",
 
     "unknown_lens": "レンズ不明",
 

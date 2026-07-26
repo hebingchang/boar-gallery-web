@@ -116,6 +116,7 @@ export default {
 
     "map.countries": "Country / Region",
     "map.select_country": "Select a country or region",
+    "map.back_to_map": "Back to map",
 
     "unknown_lens": "Unknown lens",
 
