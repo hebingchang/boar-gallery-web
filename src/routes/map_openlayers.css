@@ -112,10 +112,11 @@
 .map-tip-name {
   overflow: hidden;
   color: var(--map-ink);
-  font-family: "Yu Mincho", "Hiragino Mincho ProN", "Songti SC", serif;
-  font-size: .95rem;
-  font-weight: 600;
-  letter-spacing: .05em;
+  font-family: inherit;
+  font-size: .875rem;
+  font-weight: 650;
+  letter-spacing: .015em;
+  line-height: 1.25;
   white-space: nowrap;
   text-overflow: ellipsis;
 }

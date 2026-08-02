@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef } from "react";
 import { Country, PhotoClusterItem } from "../models/gallery.ts";
+import type { ClusterBounds } from "../utils/cluster_bounds.ts";
 
 /*
  * Provider-agnostic core of the /cluster photo map: photos are clustered in
@@ -27,6 +28,8 @@ export interface ClusterMapProps {
   country: Country;
   items: PhotoClusterItem[];
   onPhotoTap: (photo: PhotoClusterItem) => void;
+  onViewportChangeStart: () => void;
+  onViewportChange: (bounds: ClusterBounds) => void;
 }
 
 export const mercatorX = (lng: number) => (lng + 180) / 360;

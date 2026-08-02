@@ -17,6 +17,7 @@ import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import axios from "axios";
 import CameraName from "./camera_name.tsx";
 import PanoramaLoadingFallback from "./panorama_loading_fallback.tsx";
+import { geoAddressParts } from "../utils/geo_i18n.ts";
 
 const PanoramaViewer = lazy(() => import("./panorama_viewer.tsx"));
 
@@ -28,7 +29,8 @@ export interface PhotoModalProps {
 
 export default function PhotoModal(props: PhotoModalProps) {
   const isDesktop = useMediaQuery('(min-width: 960px)');
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const { onOpenChange } = props
   const [photo, setPhoto] = useState(props.photo)
   const [loading, setLoading] = useState(true)
 
@@ -49,25 +51,30 @@ export default function PhotoModal(props: PhotoModalProps) {
   const panoramaHeight = isDesktop ? "min(52dvh, 32rem)" : "min(48dvh, 24rem)";
   const copyrightText = `© ${moment(photo.metadata.datetime).year()} ${photo.author?.name ?? ""}`.trim();
   const photoDateTime = moment(photo.metadata.datetime).utcOffset(`+${photo.metadata.timezone.split('+')[1]}`).format('Y/M/D HH:mm ([GMT]Z)');
+  const locale = i18n.resolvedLanguage ?? i18n.language
 
-  const cityLinks = useMemo(() => <div className='flex gap-1'>
-    <Link color='foreground'
-          className="font-bold">{photo.metadata.city?.prefecture.country.name}</Link>
-    <Link
-      color='foreground'
-      className="font-bold cursor-pointer"
-      onPress={() => props.onOpenChange(false, `/prefecture/${photo.metadata.city?.prefecture.id}`)}
-    >
-      {photo.metadata.city?.prefecture.name}
-    </Link>
-    <Link
-      color='foreground'
-      className="font-bold cursor-pointer"
-      onPress={() => props.onOpenChange(false, `/prefecture/${photo.metadata.city?.prefecture.id}/city/${photo.metadata.city?.id}`)}
-    >
-      {photo.metadata.city?.name}
-    </Link>
-  </div>, [photo.metadata.city?.id, photo.metadata.city?.name, photo.metadata.city?.prefecture.country.name, photo.metadata.city?.prefecture.id, photo.metadata.city?.prefecture.name, props])
+  const cityLinks = useMemo(() => {
+    const city = photo.metadata.city
+    if (!city) return null
+    const parts = geoAddressParts(city, locale)
+    return <div className='flex gap-1'>
+      {parts.map((part, index) => {
+        const path = part.level === "prefecture"
+          ? `/prefecture/${city.prefecture.id}`
+          : part.level === "city"
+            ? `/prefecture/${city.prefecture.id}/city/${city.id}`
+            : undefined
+        return <Link
+          key={part.level}
+          color='foreground'
+          className={`font-bold${path ? " cursor-pointer" : ""}`}
+          onPress={path ? () => onOpenChange(false, path) : undefined}
+        >
+          {part.name}{locale === "en" && index < parts.length - 1 ? "," : ""}
+        </Link>
+      })}
+    </div>
+  }, [locale, onOpenChange, photo.metadata.city])
 
   const modal = useMemo(() => {
     return <ModalContent className='overflow-hidden'>
@@ -364,7 +371,7 @@ export default function PhotoModal(props: PhotoModalProps) {
 
   return <Modal
     isOpen={props.isOpen}
-    onOpenChange={props.onOpenChange}
+    onOpenChange={onOpenChange}
     backdrop='blur'
     size='4xl'
     scrollBehavior='inside'

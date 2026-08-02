@@ -6,11 +6,12 @@ import { Prefecture, Response } from "../models/gallery.ts";
 import { Button, Chip, Select, SelectItem } from "@heroui/react";
 import { TbMap } from "react-icons/tb";
 import { useTranslation } from "react-i18next";
+import { geoName } from "../utils/geo_i18n.ts";
 
 export default function PrefecturePage() {
   const params = useParams()
   const [prefecture, setPrefecture] = useState<Prefecture>()
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const navigate = useNavigate();
   // set when this page is the overlay riding on the map route; navigation then
   // stays under /map so the map keeps living underneath
@@ -29,6 +30,22 @@ export default function PrefecturePage() {
   }, [params.prefectureId]);
 
   if (!prefecture) return;
+  const locale = i18n.resolvedLanguage ?? i18n.language
+  const countryCode = prefecture.country.code
+  const prefectureName = geoName(prefecture, locale, {
+    countryCode,
+    level: "prefecture",
+  })
+  const cities = prefecture.cities ?? []
+  const areas = [{
+    id: 0,
+    name: t('prefecture.all_area', { name: prefectureName }),
+    photos_count: cities.reduce((sum, city) => sum + city.photos_count, 0)
+  }, ...cities.map((city) => ({
+    id: city.id,
+    name: geoName(city, locale, { countryCode, level: "city" }),
+    photos_count: city.photos_count,
+  }))]
 
   return <div className='px-2 pt-4 pb-12'>
     {
@@ -45,7 +62,7 @@ export default function PrefecturePage() {
     }
 
     <div className='text-5xl mb-4 md:mb-6 ml-2 pt-2'>
-      {prefecture.name}
+      {prefectureName}
     </div>
 
     <div className='mb-8 md:mb-12'>
@@ -56,11 +73,7 @@ export default function PrefecturePage() {
           navigate(`${base}/prefecture/${params.prefectureId}/city/${e.target.value}`)
         }
       }}>
-        {[{
-          id: 0,
-          name: t('prefecture.all_area', { name: prefecture.name }),
-          photos_count: prefecture.cities.reduce((a, o) => a + o.photos_count, 0)
-        }, ...prefecture.cities].map((c) => (
+        {areas.map((c) => (
           <SelectItem key={c.id} textValue={c.name} endContent={<Chip>{c.photos_count}</Chip>}>
             {c.name}
           </SelectItem>

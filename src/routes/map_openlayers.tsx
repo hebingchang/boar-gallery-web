@@ -6,12 +6,12 @@ import VectorSource from "ol/source/Vector";
 import GeoJSON from 'ol/format/GeoJSON';
 import { fromLonLat, transformExtent } from "ol/proj";
 import { View } from "ol";
-import Map from 'ol/Map.js';
+import Map, { type FrameState } from 'ol/Map.js';
 import { Fill, Stroke, Style, Text } from 'ol/style.js';
 import { defaults as defaultInteractions } from 'ol/interaction/defaults';
 import { easeOut } from 'ol/easing';
 import { getArea } from 'ol/sphere';
-import { MultiPolygon, Polygon } from "ol/geom";
+import { MultiPolygon, Point, Polygon } from "ol/geom";
 import Feature, { FeatureLike } from "ol/Feature";
 import { useTranslation } from "react-i18next";
 import { Select, SelectItem, Spinner } from "@heroui/react";
@@ -20,6 +20,8 @@ import { useNavigate, useOutlet } from "react-router-dom";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import useDarkMode from "../hooks/useDarkMode.ts";
 import './map_openlayers.css';
+import { geoName } from "../utils/geo_i18n.ts";
+import { mapRegionDestination } from "../utils/map_region_destination.ts";
 
 // ---------------------------------------------------------------------------
 // timings and tuning
@@ -31,11 +33,18 @@ const STAMP_MS = 340         // click "seal press" pulse
 const ENTRY_MS = 900         // initial push-in
 const FIT_MS = 460           // click focus animation
 const NAV_DELAY_MS = 430     // click-to-navigation delay (lets the focus play)
+const COUNTRY_SWITCH_DELAY_MS = FIT_MS + 32 // finish focus, then allow its final frame to paint
 const CLOSE_GRACE_MS = 420   // post-close click blackout while the veil fades
 const HOVER_GRACE_MS = 110   // hit-test miss tolerance while crossing borders
+const LABEL_APPEAR_MS = 180  // a newly admitted declutter label fades in
+const LABEL_DISAPPEAR_MS = 150 // a displaced declutter label fades out
 
 const RECEDE = 0.15          // how far non-hovered regions fade toward the page
 const LABEL_FADE = 0.4       // how much their labels fade at the same time
+
+// Keep the regions view Japan-only for now while retaining the country
+// switching path for when the other regional maps are ready to be exposed.
+const ENABLED_COUNTRY_CODES = new Set(['JPN'])
 
 // ---------------------------------------------------------------------------
 // small color helpers
@@ -73,12 +82,60 @@ const mix = (a: Rgba, b: Rgba, t: number): Rgba => [
   a[3] + (b[3] - a[3]) * t,
 ]
 
+const PRESS_DARKEN: Rgba = [0, 0, 0, 1]
+const PRESS_LIGHTEN: Rgba = [255, 255, 255, 1]
+
+const pressFill = (color: Rgba, dark: boolean, progress: number): Rgba =>
+  mix(color, dark ? PRESS_LIGHTEN : PRESS_DARKEN, 0.12 * progress)
+
 const rgba = (c: Rgba, alpha = 1) =>
   `rgba(${Math.round(c[0])}, ${Math.round(c[1])}, ${Math.round(c[2])}, ${+(c[3] * alpha).toFixed(3)})`
 
 /** Move `value` toward `target` by at most `step`. */
 const approach = (value: number, target: number, step: number) =>
   Math.abs(target - value) <= step ? target : value + Math.sign(target - value) * step
+
+interface FadeTween {
+  value: number
+  from: number
+  target: number
+  startedAt: number
+  duration: number
+}
+
+const fadeTween = (value: number): FadeTween => ({
+  value,
+  from: value,
+  target: value,
+  startedAt: 0,
+  duration: 0,
+})
+
+function advanceFade(fade: FadeTween, now: number): boolean {
+  if (fade.value === fade.target) return false
+  const progress = fade.duration <= 0
+    ? 1
+    : Math.min(1, (now - fade.startedAt) / fade.duration)
+  fade.value = fade.from + (fade.target - fade.from) * easeOut(progress)
+  if (progress >= 1) fade.value = fade.target
+  return progress < 1
+}
+
+function retargetFade(fade: FadeTween, target: number, duration: number, now: number) {
+  advanceFade(fade, now)
+  fade.from = fade.value
+  fade.target = target
+  fade.startedAt = now
+  fade.duration = duration
+}
+
+function setFade(fade: FadeTween, value: number, now: number) {
+  fade.value = value
+  fade.from = value
+  fade.target = value
+  fade.startedAt = now
+  fade.duration = 0
+}
 
 // ---------------------------------------------------------------------------
 // palette, resolved from the page's CSS custom properties
@@ -106,10 +163,12 @@ const FALLBACK_PALETTE: MapPalette = {
 // ---------------------------------------------------------------------------
 // per-feature caches (WeakMaps, so switching countries frees them)
 
-// a region's largest closed polygon: labels sit on it, and the click focus
-// fits it instead of the full extent, so far-flung islands don't zoom the
-// view way out
+// A region's largest closed polygon drives click focus. The label point is
+// derived from its unsimplified geometry once: if Text receives a polygon,
+// OpenLayers simplifies it per resolution and recomputes the interior point,
+// which makes concave regions such as Kyoto jump sideways while zooming.
 const largestPartCache = new WeakMap<MultiPolygon, MultiPolygon>()
+const labelPointCache = new WeakMap<MultiPolygon, Point>()
 
 function largestPart(geometry: MultiPolygon): MultiPolygon {
   const cached = largestPartCache.get(geometry)
@@ -128,13 +187,22 @@ function largestPart(geometry: MultiPolygon): MultiPolygon {
   return part
 }
 
+function fixedLabelPoint(geometry: MultiPolygon): Point {
+  const cached = labelPointCache.get(geometry)
+  if (cached) return cached
+  const [x, y] = largestPart(geometry).getPolygon(0).getInteriorPoint().getCoordinates()
+  const point = new Point([x, y])
+  labelPointCache.set(geometry, point)
+  return point
+}
+
 // canvas text does not inherit <html lang>, so the glyph forms of Han-unified
-// kanji must be picked by the font stack itself; latin stays on SF Pro. The
-// prefecture names are Japanese, hence the ja stack for non-Chinese UIs too.
+// characters must be picked by the font stack itself; latin stays on SF Pro.
 const LABEL_FONT_STACKS = {
   zh: '"SF Pro SC","SF Pro Display","SF Pro Icons","PingFang SC","Helvetica Neue","Helvetica","Arial",sans-serif',
   ja: '"SF Pro Display","SF Pro Icons","Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic","Meiryo","Helvetica Neue","Helvetica","Arial",sans-serif',
 }
+const LABEL_PADDING = [3, 6, 3, 6]
 
 // reusable style objects per feature: animation frames only mutate colors and
 // the label font instead of allocating new Style/Fill/Stroke/Text objects for
@@ -143,14 +211,28 @@ interface StyleShell {
   fill: Fill
   stroke: Stroke
   contourStroke: Stroke
+  probeText: Text
+  probeFill: Fill
+  probeStroke: Stroke
   labelText: Text
   labelFill: Fill
   labelStroke: Stroke
-  resting: Style[]
+  overlayText: Text
+  overlayFill: Fill
+  overlayStroke: Stroke
+  probing: Style[]
+  visible: Style[]
   overlay: Style[]
 }
 
 const styleShells = new WeakMap<object, StyleShell>()
+
+function featureName(feature: FeatureLike, locale: string, countryCode: string): string {
+  return geoName({
+    name: feature.get('name') as string,
+    i18n: feature.get('i18n') as Record<string, string>,
+  }, locale, { countryCode, level: "prefecture" })
+}
 
 function shellFor(feature: FeatureLike, geometry: MultiPolygon): StyleShell {
   let shell = styleShells.get(feature)
@@ -158,24 +240,50 @@ function shellFor(feature: FeatureLike, geometry: MultiPolygon): StyleShell {
   const fill = new Fill({ color: 'transparent' })
   const stroke = new Stroke({ color: 'transparent', width: 1.1 })
   const contourStroke = new Stroke({ color: 'transparent', width: 1.2 })
+  const probeFill = new Fill({ color: 'transparent' })
+  const probeStroke = new Stroke({ color: 'transparent', width: 1.75 })
   const labelFill = new Fill({ color: 'transparent' })
-  const labelStroke = new Stroke({ color: 'transparent', width: 3 })
+  const labelStroke = new Stroke({ color: 'transparent', width: 1.75 })
+  const overlayFill = new Fill({ color: 'transparent' })
+  const overlayStroke = new Stroke({ color: 'transparent', width: 1.75 })
+  const probeText = new Text({
+    overflow: true,
+    fill: probeFill,
+    stroke: probeStroke,
+    padding: LABEL_PADDING,
+  })
   const labelText = new Text({
     overflow: true,
-    text: feature.get('name') as string,
     fill: labelFill,
     stroke: labelStroke,
+    padding: LABEL_PADDING,
+    // The visible copy follows the winner set measured by probeText. It must
+    // not enter the declutter tree again while it fades in or out.
+    declutterMode: 'none',
+  })
+  const overlayText = new Text({
+    overflow: true,
+    fill: overlayFill,
+    stroke: overlayStroke,
+    padding: LABEL_PADDING,
   })
   const base = new Style({ fill, stroke, zIndex: 1 })
   const contour = new Style({ stroke: contourStroke, zIndex: 3 })
-  const label = new Style({ geometry: largestPart(geometry), text: labelText, zIndex: 4 })
+  const labelGeometry = fixedLabelPoint(geometry)
+  const probe = new Style({ geometry: labelGeometry, text: probeText, zIndex: 4 })
+  const label = new Style({ geometry: labelGeometry, text: labelText, zIndex: 5 })
+  const overlayLabel = new Style({ geometry: labelGeometry, text: overlayText, zIndex: 4 })
   shell = {
-    fill, stroke, contourStroke, labelText, labelFill, labelStroke,
-    resting: [base, label],
+    fill, stroke, contourStroke,
+    probeText, probeFill, probeStroke,
+    labelText, labelFill, labelStroke,
+    overlayText, overlayFill, overlayStroke,
+    probing: [base, probe],
+    visible: [base, probe, label],
     // the overlay draws its own label copy: its opaque fill sits above the
     // base layer's (decluttered) labels, so without one the hovered region
     // would lose its name
-    overlay: [base, contour, label],
+    overlay: [base, contour, overlayLabel],
   }
   styleShells.set(feature, shell)
   return shell
@@ -185,7 +293,6 @@ function shellFor(feature: FeatureLike, geometry: MultiPolygon): StyleShell {
 
 interface TicketInfo {
   id: number
-  name: string
   count: number
   color: string
 }
@@ -263,6 +370,8 @@ export default function MapPage() {
   // a language switch only swaps the label font stack (glyph forms) and
   // repaints the canvas instead of rebuilding the map
   const mapLang = i18n.resolvedLanguage ?? i18n.language
+  const countryName = (value: Country) =>
+    geoName(value, mapLang, { countryCode: value.code, level: "country" })
   const langRef = useRef(mapLang)
   useEffect(() => {
     langRef.current = mapLang
@@ -273,17 +382,42 @@ export default function MapPage() {
     if (ticket) lastTicket.current = ticket
   }, [ticket])
 
+  const changeCountry = useCallback((next: Country) => {
+    setPrefectures([])
+    setTicket(null)
+    setCountry(next)
+  }, [])
+
   useEffect(() => {
     let cancelled = false
     axios.get<Response<Country[]>>('https://api.gallery.boar.ac.cn/geo/countries').then((res) => {
       if (cancelled) return
-      setCountries(res.data.payload)
-      setCountry(res.data.payload[0])
+      const enabledCountries = res.data.payload.filter(({ code }) => ENABLED_COUNTRY_CODES.has(code))
+      setCountries(enabledCountries)
+      setCountry(enabledCountries[0])
     })
     return () => {
       cancelled = true
     }
   }, [])
+
+  // Mirror the selection into ?country= (replace, off-router — the router's
+  // history state must survive) so the view switcher and a later remount of
+  // either view start from the same country. This is an invariant, not a
+  // change handler: every navigation around the prefecture overlay (open,
+  // scrim, Escape, the list's own back button) carries no search string and
+  // wipes the param, so it is re-asserted whenever the map rests on /map.
+  // The default country is omitted to keep plain /map URLs clean.
+  useEffect(() => {
+    if (!country || !countries.length || overlayActive) return
+    if (window.location.pathname !== '/map') return
+    const url = new URL(window.location.href)
+    const wanted = country.id === countries[0].id ? null : country.code
+    if (url.searchParams.get('country') === wanted) return
+    if (wanted === null) url.searchParams.delete('country')
+    else url.searchParams.set('country', wanted)
+    window.history.replaceState(window.history.state, '', url)
+  }, [country, countries, overlayActive])
 
   useEffect(() => {
     if (!country) return
@@ -339,6 +473,16 @@ export default function MapPage() {
       let revealUntil = 0
       let revealDone = reduceMotion
       let restingResolution = 1
+      let entryActive = false
+      let entryLabelIds: Set<number> | null = null
+      let entryDataReady = false
+      let entryViewReady = false
+      let entryStarted = false
+      let entryComplete = reduceMotion
+      let beginEntry = () => {}
+      const labelFades = new globalThis.Map<number, FadeTween>()
+      let labelsReady = false
+      let winnerStateReady = false
       let navTimer = 0
       let raf = 0
       let disposed = false
@@ -356,17 +500,20 @@ export default function MapPage() {
       // labels grow gently as the view zooms in; the font string is rebuilt
       // only when the rounded size or the label language actually changes (it
       // is asked for by every feature on every animation frame)
-      let labelFontSize = ''
       let labelFontLang = ''
-      let labelFontValue = ''
+      const labelFontValues = new globalThis.Map<string, string>()
       const labelFont = (resolution: number) => {
-        const size = Math.min(16, Math.max(12.5, 13 * Math.pow(restingResolution / resolution, 0.12))).toFixed(1)
-        if (size !== labelFontSize || langRef.current !== labelFontLang) {
-          labelFontSize = size
+        const size = Math.min(15.5, Math.max(12.5, 13 * Math.pow(restingResolution / resolution, 0.12))).toFixed(1)
+        if (langRef.current !== labelFontLang) {
           labelFontLang = langRef.current
-          labelFontValue = `${size}px ${LABEL_FONT_STACKS[langRef.current.startsWith('zh') ? 'zh' : 'ja']}`
+          labelFontValues.clear()
         }
-        return labelFontValue
+        let value = labelFontValues.get(size)
+        if (!value) {
+          value = `600 ${size}px ${LABEL_FONT_STACKS[langRef.current.startsWith('zh') ? 'zh' : 'ja']}`
+          labelFontValues.set(size, value)
+        }
+        return value
       }
 
       // ---- styling -------------------------------------------------------
@@ -384,7 +531,10 @@ export default function MapPage() {
         const id = feature.get('id') as number
         const now = performance.now()
         const alpha = revealAlpha(id, now)
-        if (alpha <= 0) return
+        // Keep even fully transparent labels in the declutter pass. This lets
+        // the entry setup capture the resting view's winning label set before
+        // the stagger starts; otherwise labels join the collision tree late
+        // and can evict an already-visible neighbour for a frame.
         const count = prefById[id]?.photos_count ?? 0
         const hoverValue = hover[id]?.value ?? 0
 
@@ -408,26 +558,84 @@ export default function MapPage() {
         }
         if (stamp?.id === id) {
           const pulse = Math.sin(Math.min(1, (now - stamp.start) / STAMP_MS) * Math.PI)
-          fillColor = mix(fillColor, palette.accent, 0.4 * pulse)
+          // Press feedback is derived from the region's current fill: darken
+          // it in light mode and lighten it in dark mode. No theme hue is
+          // injected, so neutral and future country palettes stay themselves.
+          fillColor = pressFill(fillColor, dark, pulse)
         }
 
         const shell = shellFor(feature, geometry as MultiPolygon)
         shell.fill.setColor(rgba(fillColor, alpha))
         shell.stroke.setColor(rgba(palette.line, 0.92 * alpha))
 
-        // labels: everything but the hovered region's falls quiet while a
-        // region is lifted, and they grow gently as the view zooms in
-        // (continuously — this style runs again on every animation frame)
+        // Labels use a compact semibold face with a narrow, tone-on-tone halo.
+        // Everything but the hovered region falls quiet while a region is
+        // lifted, and the active name picks up a restrained accent tint.
         const labelAlpha = alpha * (1 - LABEL_FADE * spotValue * (1 - hoverValue))
-        shell.labelText.setFont(labelFont(resolution))
-        shell.labelFill.setColor(rgba(palette.ink, labelAlpha))
-        shell.labelStroke.setColor(rgba(palette.line, labelAlpha))
+        const labelInk = mix(palette.ink, palette.accent, 0.22 * hoverValue)
+        const labelHalo = mix(palette.line, fillColor, dark ? 0.18 : 0.28)
+        const inkAlpha = labelAlpha * (0.9 + 0.1 * hoverValue)
+        const haloAlpha = labelAlpha * (dark ? 0.78 : 0.72)
+        // During the entry push-in, scale the complete text sprite (including
+        // its halo and declutter box) by the same ratio as the map. This keeps
+        // neighbouring boxes in the same collision relationship throughout
+        // the camera move instead of letting labels replace one another.
+        const entryScale = entryActive
+          ? Math.min(1, restingResolution / resolution)
+          : 1
+        const name = featureName(feature, langRef.current, country.code)
+        const font = labelFont(entryActive ? restingResolution : resolution)
+        shell.probeText.setText(name)
+        shell.probeText.setFont(font)
+        shell.probeText.setScale(entryScale)
+        shell.labelText.setText(name)
+        shell.labelText.setFont(font)
+        shell.labelText.setScale(entryScale)
+        shell.overlayText.setText(name)
+        shell.overlayText.setFont(font)
+        shell.overlayText.setScale(entryScale * (1 + 0.045 * hoverValue))
+
+        // probeText alone decides declutter membership. The visible copy only
+        // reflects the per-label fade state and never changes that decision.
+        const probeAlpha = reduceMotion ? labelAlpha : 0
+        shell.probeFill.setColor(rgba(labelInk, probeAlpha * (0.9 + 0.1 * hoverValue)))
+        shell.probeStroke.setColor(rgba(labelHalo, probeAlpha * (dark ? 0.78 : 0.72)))
+        const visibility = entryActive
+          ? (entryLabelIds?.has(id) ? 1 : 0)
+          : (labelFades.get(id)?.value ?? 0)
+        shell.labelFill.setColor(rgba(labelInk, inkAlpha * visibility))
+        shell.labelStroke.setColor(rgba(labelHalo, haloAlpha * visibility))
+        shell.overlayFill.setColor(rgba(labelInk, inkAlpha))
+        shell.overlayStroke.setColor(rgba(labelHalo, haloAlpha))
 
         return { shell, fillColor, hoverValue, alpha, dark }
       }
 
-      const baseStyle = (feature: FeatureLike, resolution: number) =>
-        styleCore(feature, resolution)?.shell.resting
+      const boundaryStroke = new Stroke({
+        color: 'transparent',
+        width: 1.15,
+        lineDash: [5, 4],
+      })
+      const boundaryStyle = new Style({ stroke: boundaryStroke, zIndex: 2 })
+
+      const baseStyle = (feature: FeatureLike, resolution: number) => {
+        if (feature.getGeometry()?.getType() === 'MultiLineString') {
+          boundaryStroke.setColor(rgba(theme.current.palette.inkSoft, 0.82))
+          return boundaryStyle
+        }
+        const core = styleCore(feature, resolution)
+        if (!core) return
+        const id = Number(feature.get('id'))
+        if (entryActive) {
+          if (!entryLabelIds) return core.shell.probing
+          return entryLabelIds.has(id) ? core.shell.visible : core.shell.probing
+        }
+        if (reduceMotion) return core.shell.probing
+        const fade = labelFades.get(id)
+        return fade && (fade.value > 0 || fade.target > 0)
+          ? core.shell.visible
+          : core.shell.probing
+      }
 
       const overlayStyle = (feature: FeatureLike, resolution: number) => {
         const core = styleCore(feature, resolution)
@@ -548,6 +756,11 @@ export default function MapPage() {
         if (stamp && now - stamp.start >= STAMP_MS) stamp = null
         if (stamp) active = true
 
+        for (const [id, fade] of labelFades) {
+          if (advanceFade(fade, now)) active = true
+          else if (fade.target === 0) labelFades.delete(id)
+        }
+
         repaintAll()
         if (active) raf = requestAnimationFrame(tick)
       }
@@ -562,17 +775,20 @@ export default function MapPage() {
       // washing across the sheet
       source.on('featuresloadend', () => {
         if (disposed) return
+        labelsReady = true
         let minX = Infinity
         let maxX = -Infinity
         const centers: [number, number][] = []
         for (const feature of source.getFeatures()) {
-          const id = feature.get('id') as number
+          const geometry = feature.getGeometry()
+          if (geometry?.getType() !== 'MultiPolygon') continue
+          const id = Number(feature.get('id'))
+          if (!Number.isFinite(id) || !prefById[id]) continue
           // the id index is needed regardless of the reveal (the hover
           // overlay relies on it, also under prefers-reduced-motion)
           featureById[id] = feature
           if (revealDone) continue
-          const extent = feature.getGeometry()?.getExtent()
-          if (!extent) continue
+          const extent = geometry.getExtent()
           const cx = (extent[0] + extent[2]) / 2
           centers.push([id, cx])
           minX = Math.min(minX, cx)
@@ -587,9 +803,8 @@ export default function MapPage() {
         for (const [id, cx] of centers) {
           revealDelays[id] = ((cx - minX) / span) * REVEAL_SPAN_MS
         }
-        revealStart = performance.now()
-        revealUntil = revealStart + REVEAL_SPAN_MS + REVEAL_MS + 40
-        kick()
+        entryDataReady = true
+        beginEntry()
       })
 
       // if the geojson fails to load there is nothing to reveal; make sure
@@ -629,26 +844,107 @@ export default function MapPage() {
         (window as unknown as { __boarMap?: Map }).__boarMap = olMap
       }
 
-      // the entry push-in must wait for the first rendered frame: only then
-      // is the real viewport size known and the view hard-resolved to the
-      // LEGAL resting resolution (the configured zoom may violate the extent
-      // constraint for this viewport — animating toward an illegal target
-      // would leave the view out of bounds, and the first interaction would
-      // visibly snap it). The resolved resting view is also the label-size
-      // baseline. The push-in starts 0.3 levels out via a zero-duration
-      // animation part (out-of-bounds is allowed while animating) and eases
-      // back exactly onto the legal resting view.
-      olMap.once('postrender', () => {
-        if (disposed) return
-        restingResolution = view.getResolution() ?? restingResolution
-        vectorLayer.changed()
-        const restingZoom = view.getZoom()
-        if (!reduceMotion && restingZoom !== undefined) {
+      const labelIdsFromFrame = (frameState: FrameState | null) => {
+        const declutterGroup = vectorLayer.getDeclutter()
+        const entries = declutterGroup
+          ? frameState?.declutter?.[declutterGroup]?.all() ?? []
+          : []
+        return new Set(entries
+          .map(({ value }) => Number(value.get('id')))
+          .filter((id) => Number.isFinite(id) && prefById[id]))
+      }
+
+      const syncLabelWinners = (winners: Set<number>, now: number, immediate: boolean) => {
+        let changed = false
+        for (const [id, fade] of labelFades) {
+          const target = winners.has(id) ? 1 : 0
+          if (fade.target === target) continue
+          if (immediate) setFade(fade, target, now)
+          else retargetFade(
+            fade,
+            target,
+            target ? LABEL_APPEAR_MS : LABEL_DISAPPEAR_MS,
+            now,
+          )
+          changed = true
+        }
+        for (const id of winners) {
+          if (labelFades.has(id)) continue
+          const fade = fadeTween(immediate ? 1 : 0)
+          labelFades.set(id, fade)
+          if (!immediate) retargetFade(fade, 1, LABEL_APPEAR_MS, now)
+          changed = true
+        }
+        winnerStateReady = true
+        return changed
+      }
+
+      // Zooming itself does nothing to label opacity. After each rendered
+      // frame, only ids whose declutter membership changed are retargeted.
+      olMap.on('postrender', (event) => {
+        if (disposed || reduceMotion || !labelsReady || entryActive || !entryComplete) return
+        const winners = labelIdsFromFrame(event.frameState)
+        // Ignore transient empty trees while a source/layer is rebuilding.
+        if (!winners.size) return
+        const immediate = !winnerStateReady
+        if (!syncLabelWinners(winners, performance.now(), immediate)) return
+        if (immediate) repaintAll()
+        else kick()
+      })
+
+      // Capture decluttering once at the legal resting view, before any label
+      // is visible. The same winners then stay present throughout the camera
+      // push-in, so neither the reveal stagger nor a changing resolution can
+      // swap neighbouring names mid-animation.
+      beginEntry = () => {
+        if (disposed || reduceMotion || entryStarted || !entryDataReady || !entryViewReady) return
+        entryStarted = true
+        // Guard the capture frame too: a resolution change in this tiny window
+        // belongs to the fixed-winner entry sequence.
+        entryActive = true
+        olMap.once('postrender', (event) => {
+          if (disposed) return
+          const winners = labelIdsFromFrame(event.frameState)
+          entryLabelIds = winners.size ? winners : null
+          if (winners.size) syncLabelWinners(winners, performance.now(), true)
+
+          revealStart = performance.now()
+          revealUntil = revealStart + REVEAL_SPAN_MS + REVEAL_MS + 40
+          kick()
+
+          const restingZoom = view.getZoom()
+          if (restingZoom === undefined) {
+            entryActive = false
+            entryComplete = true
+            entryLabelIds = null
+            repaintAll()
+            return
+          }
           view.animate(
             { zoom: restingZoom - 0.3, duration: 0 },
             { zoom: restingZoom, duration: ENTRY_MS, easing: easeOut },
+            (completed) => {
+              if (disposed) return
+              entryActive = false
+              entryComplete = true
+              entryLabelIds = null
+              repaintAll()
+              if (!completed) kick()
+            },
           )
-        }
+        })
+        vectorLayer.changed()
+      }
+
+      // The first rendered frame is the earliest point at which the real
+      // viewport size has constrained the configured view to a legal resting
+      // resolution. It also becomes the label-size baseline.
+      olMap.once('postrender', () => {
+        if (disposed) return
+        restingResolution = view.getResolution() ?? restingResolution
+        entryViewReady = true
+        vectorLayer.changed()
+        beginEntry()
       })
 
       // ---- pointer and hover ---------------------------------------------
@@ -662,7 +958,17 @@ export default function MapPage() {
       // letting it intercept hit-tests made the hover stick to the previous
       // region and flicker along shared borders
       const featureAt = (pixel: number[]) =>
-        olMap.forEachFeatureAtPixel(pixel, (f) => f, { layerFilter: (layer) => layer === vectorLayer })
+        olMap.forEachFeatureAtPixel(pixel, (feature) => {
+          const id = Number(feature.get('id'))
+          // Alpha-zero features now carry a transparent label style solely to
+          // reserve their declutter box. Keep the original hit-test timing so
+          // an unrevealed region cannot be hovered through that invisible
+          // geometry.
+          return feature.getGeometry()?.getType() === 'MultiPolygon' &&
+            prefById[id] && revealAlpha(id, performance.now()) > 0
+            ? feature
+            : undefined
+        }, { layerFilter: (layer) => layer === vectorLayer })
 
       const setHoverTargets = (id: number | null) => {
         let changed = false
@@ -732,7 +1038,6 @@ export default function MapPage() {
           const count = prefById[id]?.photos_count ?? 0
           setTicket((prev) => prev?.id === id ? prev : {
             id,
-            name: (feature.get('name') as string) ?? '',
             count,
             color: rgba(baseFill(count)),
           })
@@ -791,7 +1096,7 @@ export default function MapPage() {
         // the click-focus fit outlives the navigation delay — without the
         // overlay guard this would re-lift the region and re-show the tip at
         // the stale pointer pixel, ghosting through the veil
-        if (lastPixel && !overlayState.current.active) showAt(lastPixel)
+        if (lastPixel && !overlayState.current.active && !navTimer) showAt(lastPixel)
       })
 
       const viewport = olMap.getViewport()
@@ -810,8 +1115,23 @@ export default function MapPage() {
         const feature = featureAt(e.pixel)
         if (!feature || navTimer) return
         const id = feature.get('id') as number
+        const destination = mapRegionDestination(country.code, id)
+        const destinationCountry = destination.type === 'country'
+          ? countries.find(({ code }) => code === destination.code)
+          : undefined
+        // A country drill-down must never fall through to the prefecture
+        // photo-list route if its target is absent from the API response.
+        if (destination.type === 'country' && !destinationCountry) return
+
+        const finishSelection = () => {
+          if (destination.type === 'country') {
+            if (destinationCountry) changeCountry(destinationCountry)
+            return
+          }
+          navigateRef.current(`/map/prefecture/${destination.id}`)
+        }
         if (reduceMotion) {
-          navigateRef.current(`/map/prefecture/${id}`)
+          finishSelection()
           return
         }
         // press the seal, lean in, then let the photo list rise on top; focus
@@ -828,6 +1148,9 @@ export default function MapPage() {
             maxZoom: (view.getZoom() ?? country.zoom[0]) + 1.3,
           })
         }
+        const selectionDelay = destination.type === 'country'
+          ? COUNTRY_SWITCH_DELAY_MS
+          : NAV_DELAY_MS
         navTimer = window.setTimeout(() => {
           // the map outlives the navigation now — a stale timer id would
           // swallow every later click
@@ -835,8 +1158,11 @@ export default function MapPage() {
           // the page-fade exit delays teardown past the URL change; an armed
           // click must not override wherever the user just navigated
           if (!/^\/map(\/|$)/.test(window.location.pathname)) return
-          navigateRef.current(`/map/prefecture/${id}`)
-        }, NAV_DELAY_MS)
+          // the view switcher keeps the pathname and only flips ?view= — a
+          // user who just chose the photos view must not be dragged back
+          if (new URLSearchParams(window.location.search).get('view') === 'photos') return
+          finishSelection()
+        }, selectionDelay)
       })
 
       const resizeObserver = new ResizeObserver(() => olMap.updateSize())
@@ -852,10 +1178,14 @@ export default function MapPage() {
         viewport.removeEventListener('pointerleave', onPointerLeave)
         resizeObserver.disconnect()
         olMap.setTarget(undefined)
+        if (import.meta.env.DEV) {
+          const devWindow = window as unknown as { __boarMap?: Map }
+          if (devWindow.__boarMap === olMap) delete devWindow.__boarMap
+        }
         repaint.current = null
         mapApi.current = null
       }
-    }, [country, prefectures]
+    }, [changeCountry, countries, country, prefectures]
   )
 
   // when the photo list opens on top, the map lets go of its hover state and
@@ -894,6 +1224,9 @@ export default function MapPage() {
   const pageClass = `map-page${darkmode.value ? ' is-dark' : ''}${overlayActive ? ' has-overlay' : ''}${mapPinned ? ' is-pinned' : ''}`
   const loading = !country || !prefectures.length
   const shownTicket = ticket ?? lastTicket.current
+  const shownPrefecture = shownTicket
+    ? prefectures.find((prefecture) => prefecture.id === shownTicket.id)
+    : undefined
 
   return <>
     <div className={pageClass} ref={pageRef}>
@@ -904,29 +1237,38 @@ export default function MapPage() {
           <div
             className={`pointer-events-none absolute inset-x-0 top-20 mx-auto w-full max-w-5xl pl-4 md:pl-68 transition-opacity duration-300 ${overlayActive ? 'opacity-0' : 'opacity-100'}`}>
             <Select
+              key={mapLang}
               items={countries}
               label={t('map.countries')}
               placeholder={t('map.select_country')}
               selectedKeys={[country.id.toString()]}
+              renderValue={() => countryName(country)}
               onChange={(e) => {
                 const next = countries.find((c) => c.id.toString() === e.target.value)
                 if (next && next.id !== country.id) {
-                  setPrefectures([])
-                  setTicket(null)
-                  setCountry(next)
+                  changeCountry(next)
                 }
               }}
               className={`${overlayActive ? 'pointer-events-none' : 'pointer-events-auto'} w-[20rem]`}
               isDisabled={overlayActive}
             >
-              {(c) => <SelectItem key={c.id}>{c.name}</SelectItem>}
+              {(c) => <SelectItem key={c.id} textValue={countryName(c)}>
+                {countryName(c)}
+              </SelectItem>}
             </Select>
           </div>
 
           <div className={`map-tip${ticket ? ' is-visible' : ''}`} ref={tipRef} aria-hidden='true'>
             <div className='map-tip-card'>
               <i className='map-tip-swatch' style={shownTicket ? { background: shownTicket.color } : undefined}/>
-              <span className='map-tip-name'>{shownTicket?.name ?? ''}</span>
+              <span className='map-tip-name'>
+                {shownPrefecture
+                  ? geoName(shownPrefecture, mapLang, {
+                    countryCode: country.code,
+                    level: "prefecture",
+                  })
+                  : ""}
+              </span>
               <span className={`map-tip-count${(shownTicket?.count ?? 0) > 0 ? '' : ' is-zero'}`}>
                 <TbPhoto size={13}/>
                 {shownTicket?.count ?? 0}

@@ -1,15 +1,36 @@
 import axios from "axios";
 import type { Photo, PhotoClusterItem, PhotoType, Response } from "../models/gallery.ts";
+import type { ClusterBounds } from "../utils/cluster_bounds.ts";
+import {
+  buildDeletePhotoHdrInput,
+  type PhotoHdrUpdate,
+} from "./photo_hdr_contract.ts";
 
 const API_ORIGIN = "https://api.gallery.boar.ac.cn";
 
-export type UpdatedPhotoInfo = Pick<Photo, "id" | "title" | "description" | "type">;
-
-export interface UpdatePhotoInput {
+export interface UpdatedPhotoInfo {
+  id: Photo["id"];
   title: string | null;
   description: string | null;
   type: PhotoType;
 }
+
+interface PhotoInfoUpdateFields {
+  title?: string | null;
+  description?: string | null;
+  type?: PhotoType;
+}
+
+type AtLeastOnePhotoInfoUpdate = {
+  [Key in keyof PhotoInfoUpdateFields]-?:
+    Required<Pick<PhotoInfoUpdateFields, Key>> &
+    Partial<Omit<PhotoInfoUpdateFields, Key>>
+}[keyof PhotoInfoUpdateFields];
+
+export type UpdatePhotoInput =
+  | (AtLeastOnePhotoInfoUpdate & { hdr?: never; delete_hdr?: never })
+  | (PhotoInfoUpdateFields & { hdr: PhotoHdrUpdate; delete_hdr?: never })
+  | (PhotoInfoUpdateFields & { hdr?: never; delete_hdr: true });
 
 export function buildPhotoUpdateInput(
   title: string,
@@ -35,9 +56,14 @@ export async function getPhoto(id: number, signal?: AbortSignal) {
   return response.data.payload;
 }
 
-export async function getPhotoClusters(countryId: number, signal?: AbortSignal): Promise<PhotoClusterItem[]> {
+export async function getPhotoClusters(bounds: ClusterBounds, signal?: AbortSignal): Promise<PhotoClusterItem[]> {
   const response = await axios.get<Response<PhotoClusterItem[]>>(`${API_ORIGIN}/photos/cluster`, {
-    params: { country_id: countryId },
+    params: {
+      min_longitude: bounds.west,
+      min_latitude: bounds.south,
+      max_longitude: bounds.east,
+      max_latitude: bounds.north,
+    },
     signal,
   });
   return response.data.payload;
@@ -50,6 +76,10 @@ export async function updatePhoto(id: number, input: UpdatePhotoInput, token: st
     { headers: authorizationHeader(token) },
   );
   return response.data.payload;
+}
+
+export function deletePhotoHdr(id: number, token: string) {
+  return updatePhoto(id, buildDeletePhotoHdrInput(), token);
 }
 
 export async function deletePhoto(id: number, token: string): Promise<void> {

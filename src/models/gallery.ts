@@ -4,6 +4,11 @@ export interface Response<T> {
   success: boolean
 }
 
+export interface GeographicEntity {
+  name: string
+  i18n: Record<string, string>
+}
+
 export interface LoginResponse {
   token: string
   token_type: string
@@ -102,24 +107,21 @@ export interface Lens {
   min_f_number_in_max_focal_length: number
 }
 
-export interface City {
+export interface City extends GeographicEntity {
   id: number
-  name: string
   prefecture: Prefecture
   photos_count: number
 }
 
-export interface Prefecture {
+export interface Prefecture extends GeographicEntity {
   id: number
-  name: string
   country: Country
   photos_count?: number
-  cities: City[]
+  cities?: City[]
 }
 
-export interface Country {
+export interface Country extends GeographicEntity {
   id: number
-  name: string
   code: string
   center: [number, number]
   extent: [number, number, number, number]

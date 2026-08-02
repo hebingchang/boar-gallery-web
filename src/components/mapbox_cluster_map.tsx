@@ -4,6 +4,7 @@ import useDarkMode from "../hooks/useDarkMode.ts";
 import MapBox, { MapRef } from "react-map-gl/mapbox";
 import mapboxgl from "mapbox-gl";
 import { applyLocalizedLabels, mapboxStyleUrl } from "./mapbox_map_style.ts";
+import type { ClusterBounds } from "../utils/cluster_bounds.ts";
 import {
   ClusterController,
   ClusterMapProps,
@@ -16,6 +17,17 @@ import {
   flightDuration,
   useClusterController,
 } from "./cluster_map_core.ts";
+
+function currentViewport(map: mapboxgl.Map): ClusterBounds | null {
+  const bounds = map.getBounds();
+  if (!bounds) return null;
+  return {
+    west: bounds.getWest(),
+    south: bounds.getSouth(),
+    east: bounds.getEast(),
+    north: bounds.getNorth(),
+  };
+}
 
 function createMapboxClusterController(
   map: mapboxgl.Map,
@@ -83,15 +95,38 @@ function createMapboxClusterController(
   });
 }
 
-export default function MapboxClusterMap({ token, country, items, onPhotoTap }: ClusterMapProps) {
+export default function MapboxClusterMap({
+  token,
+  country,
+  items,
+  onPhotoTap,
+  onViewportChangeStart,
+  onViewportChange,
+}: ClusterMapProps) {
   const darkmode = useDarkMode()
   const mapRef = useRef<MapRef>(null)
   const { attach, tap, regionChangeStart, regionChangeEnd } = useClusterController(items, onPhotoTap)
+
+  const reportViewport = useCallback(() => {
+    const map = mapRef.current?.getMap()
+    const viewport = map ? currentViewport(map) : null
+    if (viewport) onViewportChange(viewport)
+  }, [onViewportChange])
 
   const handleLoad = useCallback(() => {
     const map = mapRef.current?.getMap()
     if (map) attach(createMapboxClusterController(map, tap))
   }, [attach, tap])
+
+  const handleMoveStart = useCallback(() => {
+    onViewportChangeStart()
+    regionChangeStart()
+  }, [onViewportChangeStart, regionChangeStart])
+
+  const handleMoveEnd = useCallback(() => {
+    regionChangeEnd()
+    reportViewport()
+  }, [regionChangeEnd, reportViewport])
 
   const handleStyleData = useCallback(() => {
     const map = mapRef.current?.getMap()
@@ -108,8 +143,8 @@ export default function MapboxClusterMap({ token, country, items, onPhotoTap }: 
     mapStyle={mapboxStyleUrl(darkmode.value)}
     ref={mapRef}
     onLoad={handleLoad}
-    onMoveStart={regionChangeStart}
-    onMoveEnd={regionChangeEnd}
+    onMoveStart={handleMoveStart}
+    onMoveEnd={handleMoveEnd}
     onStyleData={handleStyleData}
   />
 }

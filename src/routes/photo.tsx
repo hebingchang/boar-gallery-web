@@ -28,6 +28,7 @@ import { RxQuestionMarkCircled } from "react-icons/rx";
 import { TbPencil } from "react-icons/tb";
 import Zoom from 'react-medium-image-zoom'
 import useAuth from "../hooks/useAuth.ts";
+import { geoAddressParts } from "../utils/geo_i18n.ts";
 
 const PanoramaViewer = lazy(() => import("../components/panorama_viewer.tsx"));
 
@@ -36,7 +37,7 @@ export default function PhotoPage() {
   const navigate = useNavigate()
   const [photo, setPhoto] = useState<Photo>()
   const isDesktop = useMediaQuery('(min-width: 960px)');
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const { session } = useAuth();
   const [showHDR, setShowHDR] = useState(false);
 
@@ -50,6 +51,9 @@ export default function PhotoPage() {
 
   if (!photo) return null;
 
+  const locale = i18n.resolvedLanguage ?? i18n.language
+  const city = photo.metadata.city
+  const locationParts = city ? geoAddressParts(city, locale) : []
   const isPanorama = photo.type === "panorama";
   const copyrightText = `© ${moment(photo.metadata.datetime).year()} ${photo.author?.name ?? ""}`.trim();
 
@@ -150,17 +154,21 @@ export default function PhotoPage() {
             <CardBody>
               <div className='flex flex-col gap-1'>
                 {
-                  photo.metadata.city ?
+                  city ?
                     <div className='flex items-center text-default-500 gap-2'>
                       <IoLocationOutline className='shrink-0' size={20}/>
                       <div className='flex flex-wrap gap-x-3'>
                         <div className='flex gap-1'>
-                          <Link color='foreground'
-                                className="font-bold">{photo.metadata.city.prefecture.country.name}</Link>
-                          <Link color='foreground' className="font-bold"
-                                href={`/prefecture/${photo.metadata.city.prefecture.id}`}>{photo.metadata.city.prefecture.name}</Link>
-                          <Link color='foreground' className="font-bold"
-                                href={`/prefecture/${photo.metadata.city.prefecture.id}/city/${photo.metadata.city.id}`}>{photo.metadata.city.name}</Link>
+                          {locationParts.map((part, index) => {
+                            const href = part.level === "prefecture"
+                              ? `/prefecture/${city.prefecture.id}`
+                              : part.level === "city"
+                                ? `/prefecture/${city.prefecture.id}/city/${city.id}`
+                                : undefined
+                            return <Link key={part.level} color='foreground' className="font-bold" href={href}>
+                              {part.name}{locale === "en" && index < locationParts.length - 1 ? "," : ""}
+                            </Link>
+                          })}
                         </div>
                         {
                           photo.metadata.place ?

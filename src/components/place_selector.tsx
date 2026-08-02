@@ -16,6 +16,7 @@ import { TbMapPin, TbPlus, TbSearch } from "react-icons/tb";
 import type { Coordinate, Place, Response } from "../models/gallery.ts";
 import { createPlace, queryPlaces } from "../services/place.ts";
 import LocationPickerModal from "./location_picker_modal.tsx";
+import { geoAddress } from "../utils/geo_i18n.ts";
 
 interface PlaceSelectorProps {
   value?: Place;
@@ -38,13 +39,8 @@ const EMPTY_DRAFT: PlaceDraft = {
   longitude: "",
 };
 
-function placeDescription(place: Place) {
-  const region = [
-    place.city?.name,
-    place.city?.prefecture?.name,
-    place.city?.prefecture?.country?.name,
-  ].filter((part): part is string => Boolean(part));
-  if (region.length > 0) return region.join(" · ");
+function placeDescription(place: Place, locale: string) {
+  if (place.city) return geoAddress(place.city, locale);
   if (place.geom) return `${place.geom.latitude.toFixed(5)}, ${place.geom.longitude.toFixed(5)}`;
   return "";
 }
@@ -68,7 +64,8 @@ export default function PlaceSelector({
   onChange,
   onUnauthorized,
 }: PlaceSelectorProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const locale = i18n.resolvedLanguage ?? i18n.language;
   const [places, setPlaces] = useState<Place[]>(value ? [value] : []);
   const [inputValue, setInputValue] = useState(value?.name ?? "");
   const [isQuerying, setIsQuerying] = useState(false);
@@ -220,8 +217,8 @@ export default function PlaceSelector({
             <AutocompleteItem key={place.id} textValue={place.name}>
               <div className="py-1">
                 <p className="font-medium">{place.name}</p>
-                {placeDescription(place) ? (
-                  <p className="text-tiny text-default-500">{placeDescription(place)}</p>
+                {placeDescription(place, locale) ? (
+                  <p className="text-tiny text-default-500">{placeDescription(place, locale)}</p>
                 ) : null}
               </div>
             </AutocompleteItem>

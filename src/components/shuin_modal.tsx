@@ -14,6 +14,7 @@ import { MdOutlineOpenInNew } from "react-icons/md";
 import { useTranslation } from "react-i18next";
 import { useEffect, useMemo, useState } from "react";
 import axios from "axios";
+import { geoAddress } from "../utils/geo_i18n.ts";
 
 export interface ShuinModalProps {
   shuin: Shuin
@@ -23,7 +24,7 @@ export interface ShuinModalProps {
 
 export default function ShuinModal(props: ShuinModalProps) {
   const isDesktop = useMediaQuery('(min-width: 960px)');
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const [shuin, setShuin] = useState(props.shuin)
 
   useEffect(() => {
@@ -38,13 +39,15 @@ export default function ShuinModal(props: ShuinModalProps) {
 
   // if (!photo.medium_file) return null;
   const isPortrait = shuin.thumb_file.width <= shuin.thumb_file.height;
+  const locale = i18n.resolvedLanguage ?? i18n.language
 
-  const cityLinks = useMemo(() => <div className='flex gap-1'>
-    <div color='foreground'
-         className="font-bold">{shuin.place.city?.prefecture.name}</div>
-    <div color='foreground'
-         className="font-bold">{shuin.place.city?.name}</div>
-  </div>, [shuin.place.city?.prefecture.name, shuin.place.city?.name])
+  const cityLinks = useMemo(() => {
+    const city = shuin.place.city
+    if (!city) return null
+    return <div color='foreground' className="font-bold">
+      {geoAddress(city, locale, false)}
+    </div>
+  }, [locale, shuin.place.city])
 
   const modal = useMemo(() => {
     return <ModalContent className='overflow-hidden'>

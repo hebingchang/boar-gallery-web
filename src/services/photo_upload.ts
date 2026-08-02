@@ -3,6 +3,13 @@ import { load, type ExpandedTags } from "exifreader";
 import SparkMD5 from "spark-md5";
 import photonWasmUrl from "@silvia-odwyer/photon/photon_rs_bg.wasm?url";
 import type { Photo, PhotoType, Place, Response } from "../models/gallery.ts";
+import {
+  buildPhotoHdrPresignRequest,
+  buildPhotoHdrUpdateInput,
+  hasAvifFileSignature,
+  type PhotoHdrFileInfo,
+} from "./photo_hdr_contract.ts";
+import { updatePhoto, type UpdatedPhotoInfo } from "./photo.ts";
 
 const API_ORIGIN = "https://api.gallery.boar.ac.cn";
 const PHOTO_OBJECT_NAMES = ["thumb", "medium", "large", "origin"] as const;
@@ -95,6 +102,13 @@ export class HdrImageTooLargeError extends Error {
   }
 }
 
+export class ObjectUploadError extends Error {
+  constructor(message: string, readonly originalError?: unknown) {
+    super(message);
+    this.name = "ObjectUploadError";
+  }
+}
+
 type PhotoObjectBaseName = typeof PHOTO_OBJECT_NAMES[number];
 type PanoramaVariantName = typeof PANORAMA_VARIANT_NAMES[number];
 type PhotoObjectName =
@@ -134,6 +148,20 @@ export interface UploadPhotoOptions {
   metadata: PhotoMetadataPayload;
   token: string;
   onProgress?: (progress: UploadProgress) => void;
+}
+
+export interface UploadPhotoHdrOptions {
+  photoId: number;
+  photoDatetime: string;
+  photoTimezone: string;
+  source: File;
+  token: string;
+  onProgress?: (progress: UploadProgress) => void;
+}
+
+export interface UploadPhotoHdrResult {
+  photo: UpdatedPhotoInfo;
+  file: PhotoHdrFileInfo;
 }
 
 type ExifTag = {
@@ -511,6 +539,9 @@ export async function preparePanoramaVariants(
 }
 
 export async function validateHdrFile(file: File) {
+  if (!await hasAvifFileSignature(file)) {
+    throw new Error("HDR file must be an AVIF image");
+  }
   const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
   try {
     const dimensions = { width: bitmap.width, height: bitmap.height };
@@ -538,8 +569,74 @@ function authorizationHeader(token: string) {
 async function putObject(target: UploadObject, blob: Blob) {
   const headers = new Headers();
   for (const [name, values] of Object.entries(target.headers)) headers.set(name, values.join(","));
-  const response = await fetch(target.url, { method: target.method, headers, body: blob });
-  if (!response.ok) throw new Error(`Object upload failed (${response.status})`);
+  let response: globalThis.Response;
+  try {
+    response = await fetch(target.url, { method: target.method, headers, body: blob });
+  } catch (error) {
+    throw new ObjectUploadError("Object upload failed (network error)", error);
+  }
+  if (!response.ok) throw new ObjectUploadError(`Object upload failed (${response.status})`);
+}
+
+function photoHdrUploadTarget(plan: UploadPlan) {
+  const names = Object.keys(plan.objects);
+  const target = plan.objects.hdr;
+  if (
+    names.length !== 1 ||
+    names[0] !== "hdr" ||
+    !plan.upload_token?.trim() ||
+    !target?.url ||
+    target.method?.toUpperCase() !== "PUT" ||
+    !target.headers
+  ) {
+    throw new Error(
+      "Upload plan does not match the photo_hdr upload contract",
+    );
+  }
+  return target;
+}
+
+export async function uploadPhotoHdr({
+  photoId,
+  photoDatetime,
+  photoTimezone,
+  source,
+  token,
+  onProgress,
+}: UploadPhotoHdrOptions): Promise<UploadPhotoHdrResult> {
+  onProgress?.({ stage: "processing", percent: 1 });
+  const prepared = await prepareHdr(source);
+  onProgress?.({ stage: "processing", percent: 18 });
+  const sourceDigest = await md5Hex(source);
+  onProgress?.({ stage: "processing", percent: 30 });
+  const file = {
+    size: prepared.size,
+    digest: prepared.digest,
+    width: prepared.width,
+    height: prepared.height,
+  };
+
+  onProgress?.({ stage: "presigning", percent: 35 });
+  const planResponse = await axios.post<Response<UploadPlan>>(
+    `${API_ORIGIN}/uploads/presign`,
+    buildPhotoHdrPresignRequest(photoDatetime, photoTimezone, sourceDigest),
+    { headers: authorizationHeader(token) },
+  );
+  const plan = planResponse.data.payload;
+  const target = photoHdrUploadTarget(plan);
+
+  onProgress?.({ stage: "uploading", percent: 55 });
+  await putObject(target, prepared.blob);
+  onProgress?.({ stage: "uploading", percent: 90 });
+
+  onProgress?.({ stage: "completing", percent: 95 });
+  const photo = await updatePhoto(
+    photoId,
+    buildPhotoHdrUpdateInput(plan.upload_token, source.name, file),
+    token,
+  );
+  onProgress?.({ stage: "completing", percent: 100 });
+  return { photo, file };
 }
 
 export function buildPhotoCompleteRequest(

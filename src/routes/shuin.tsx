@@ -19,12 +19,13 @@ import { MdOutlineOpenInNew } from "react-icons/md";
 import { IoCalendarOutline, IoLocationOutline } from "react-icons/io5";
 import { useTranslation } from "react-i18next";
 import Zoom from 'react-medium-image-zoom'
+import { geoAddress } from "../utils/geo_i18n.ts";
 
 export default function ShuinPage() {
   const { id } = useParams()
   const [shuin, setShuin] = useState<Shuin>()
   const isDesktop = useMediaQuery('(min-width: 960px)');
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
 
   useEffect(() => {
     axios.get<Response<Shuin>>('https://api.gallery.boar.ac.cn/shuin/get', {
@@ -35,6 +36,7 @@ export default function ShuinPage() {
   }, [id])
 
   if (!shuin) return null;
+  const locale = i18n.resolvedLanguage ?? i18n.language
 
   return (
     <div className='scrollbar-hide px-[10px] md:px-[20px] box-content pt-4 pb-12'>
@@ -90,11 +92,8 @@ export default function ShuinPage() {
                     <div className='flex items-center text-default-500 gap-2'>
                       <IoLocationOutline className='shrink-0' size={20}/>
                       <div className='flex flex-wrap gap-x-3'>
-                        <div className='flex gap-1'>
-                          <div color='foreground'
-                               className="font-bold">{shuin.place.city?.prefecture.name}</div>
-                          <div color='foreground'
-                               className="font-bold">{shuin.place.city?.name}</div>
+                        <div color='foreground' className="font-bold">
+                          {geoAddress(shuin.place.city, locale, false)}
                         </div>
                         <div className='flex items-center'>
                           <Link color='foreground'>{shuin.place.name}</Link>

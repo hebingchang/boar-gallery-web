@@ -1,13 +1,12 @@
 import { HeroUIProvider, Spinner } from "@heroui/react";
-import { Route, Routes, useNavigate } from "react-router-dom";
+import { Navigate, Route, Routes, useNavigate } from "react-router-dom";
 import { lazy, Suspense } from "react";
 import Root from "./routes/root.tsx";
 import Index from "./routes";
-import Map from "./routes/map_openlayers.tsx";
+import MapShell from "./routes/map.tsx";
 import Photo from "./routes/photo.tsx";
 import Prefecture from "./routes/prefecture.tsx";
 import "./App.css"
-import Mapkit from "./routes/cluster.tsx";
 import ShuinList from "./routes/shuin_list.tsx";
 import ShuinPage from "./routes/shuin.tsx";
 import { DarkModeProvider } from "./contexts/dark_mode_provider.tsx";
@@ -36,12 +35,13 @@ function App() {
                   </Suspense>
                 }
               />
-              <Route path="map" element={<Map/>}>
+              <Route path="map" element={<MapShell/>}>
                 <Route path="prefecture/:prefectureId" element={<Prefecture/>}/>
                 <Route path="prefecture/:prefectureId/city/:cityId" element={<Prefecture/>}/>
               </Route>
               <Route path="shuin" element={<ShuinList/>}/>
-              <Route path="cluster" element={<Mapkit/>}/>
+              {/* the photo view used to live here; keep old links working */}
+              <Route path="cluster" element={<Navigate to="/map?view=photos" replace/>}/>
               <Route path="photo/:id" element={<Photo/>}/>
               <Route
                 path="photo/:id/edit"

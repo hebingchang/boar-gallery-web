@@ -15,6 +15,7 @@ import {
 import { useNavigate, useOutletContext } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { TbPanoramaHorizontal } from "react-icons/tb";
+import { geoAddress, geoName } from "../utils/geo_i18n.ts";
 
 
 export default function PhotoMasonry(props: { prefectureId?: string, cityId?: string }) {
@@ -128,7 +129,8 @@ export default function PhotoMasonry(props: { prefectureId?: string, cityId?: st
 
 const MasonryCard = ({ data, onOpenPhoto }: { data: Photo, onOpenPhoto: (photo: Photo) => void }) => {
   const isDesktop = useMediaQuery('(min-width: 960px)');
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const locale = i18n.resolvedLanguage ?? i18n.language
 
   const openPhotoModal = () => onOpenPhoto(data)
 
@@ -166,10 +168,13 @@ const MasonryCard = ({ data, onOpenPhoto }: { data: Photo, onOpenPhoto: (photo: 
       data.metadata.city ?
         <CardFooter className="text-small justify-between flex-wrap">
           <b>
-            {`${data.metadata.city.prefecture.name} ${data.metadata.city.name}`}
+            {geoAddress(data.metadata.city, locale, false)}
           </b>
           <p className="text-default-500">
-            {`${data.metadata.city.prefecture.country.name}`}
+            {geoName(data.metadata.city.prefecture.country, locale, {
+              countryCode: data.metadata.city.prefecture.country.code,
+              level: "country",
+            })}
           </p>
         </CardFooter>
         :

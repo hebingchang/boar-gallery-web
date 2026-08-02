@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef } from "react";
 import { PhotoClusterItem } from "../models/gallery.ts";
 import useDarkMode from "../hooks/useDarkMode.ts";
-import { Map as AppleMap, ColorScheme, MapType } from "mapkit-react";
+import { Map as AppleMap, ColorScheme, MapType, type CoordinateRegion } from "mapkit-react";
 import { loadMapkit } from "./mapkit_loader.ts";
+import type { ClusterBounds } from "../utils/cluster_bounds.ts";
 import {
   ClusterController,
   ClusterMapProps,
@@ -19,6 +20,15 @@ import {
   mercatorY,
   useClusterController,
 } from "./cluster_map_core.ts";
+
+function viewportFromRegion(region: CoordinateRegion): ClusterBounds {
+  return {
+    west: region.centerLongitude - region.longitudeDelta / 2,
+    south: region.centerLatitude - region.latitudeDelta / 2,
+    east: region.centerLongitude + region.longitudeDelta / 2,
+    north: region.centerLatitude + region.latitudeDelta / 2,
+  };
+}
 
 /*
  * setRegionAnimated has a fixed, fairly brisk duration — this animator gives
@@ -149,7 +159,14 @@ function createAppleClusterController(
   });
 }
 
-export default function AppleClusterMap({ token, country, items, onPhotoTap }: ClusterMapProps) {
+export default function AppleClusterMap({
+  token,
+  country,
+  items,
+  onPhotoTap,
+  onViewportChangeStart,
+  onViewportChange,
+}: ClusterMapProps) {
   const darkmode = useDarkMode()
   const appleRef = useRef<mapkit.Map | null>(null)
   const { attach, tap, regionChangeStart, regionChangeEnd } = useClusterController(items, onPhotoTap)
@@ -161,6 +178,16 @@ export default function AppleClusterMap({ token, country, items, onPhotoTap }: C
     appleRef.current = map
     attach(createAppleClusterController(map, tap))
   }, [attach, tap])
+
+  const handleRegionChangeStart = useCallback(() => {
+    onViewportChangeStart()
+    regionChangeStart()
+  }, [onViewportChangeStart, regionChangeStart])
+
+  const handleRegionChangeEnd = useCallback((region: CoordinateRegion) => {
+    regionChangeEnd()
+    onViewportChange(viewportFromRegion(region))
+  }, [onViewportChange, regionChangeEnd])
 
   useEffect(() => () => {
     // mapkit-react's unmount cleanup closes over its first render's null map
@@ -174,8 +201,8 @@ export default function AppleClusterMap({ token, country, items, onPhotoTap }: C
     load={loadMapkit}
     allowWheelToZoom
     ref={handleMapRef}
-    onRegionChangeStart={regionChangeStart}
-    onRegionChangeEnd={regionChangeEnd}
+    onRegionChangeStart={handleRegionChangeStart}
+    onRegionChangeEnd={handleRegionChangeEnd}
     colorScheme={darkmode.value ? ColorScheme.Dark : ColorScheme.Light}
     mapType={MapType.MutedStandard}
     showsZoomControl

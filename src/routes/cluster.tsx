@@ -9,7 +9,17 @@ import PhotoModal from "../components/photo_modal.tsx";
 import AppleClusterMap from "../components/apple_cluster_map.tsx";
 import MapboxClusterMap from "../components/mapbox_cluster_map.tsx";
 import { getPhoto, getPhotoClusters } from "../services/photo.ts";
+import { PhotoClusterLoader } from "../services/photo_cluster_loader.ts";
 import { getCountries } from "../services/geo.ts";
+import type { ClusterBounds } from "../utils/cluster_bounds.ts";
+
+const VIEWPORT_IDLE_MS = 160;
+
+function loadClusters(loader: PhotoClusterLoader, bounds: ClusterBounds) {
+  void loader.load(bounds).catch((error) => {
+    if (!axios.isCancel(error)) console.error("Failed to load map photos", error);
+  });
+}
 
 export default function ClusterPage() {
   const navigate = useNavigate()
@@ -18,24 +28,61 @@ export default function ClusterPage() {
   const [country, setCountry] = useState<Country>()
   const [selectedPhoto, setSelectedPhoto] = useState<Photo>()
   const [photoModalOpen, setPhotoModalOpen] = useState(false)
+  const clusterLoaderRef = useRef<PhotoClusterLoader | null>(null)
+  const viewportTimerRef = useRef<number | undefined>(undefined)
   const token = useContext(MapTokenContext)
 
   useEffect(() => {
     const aborter = new AbortController()
+    // the view switcher hands the current country over as ?country= so
+    // toggling regions ⇄ photos keeps the map where the user left it
+    const requested = new URLSearchParams(window.location.search).get('country')
     getCountries(aborter.signal)
-      .then((countries) => setCountry(countries[0]))
+      .then((countries) => setCountry(countries.find((c) => c.code === requested) ?? countries[0]))
       .catch((error) => { if (!axios.isCancel(error)) throw error })
     return () => aborter.abort()
   }, []);
 
+  const cancelQueuedViewportLoad = useCallback(() => {
+    if (viewportTimerRef.current === undefined) return
+    window.clearTimeout(viewportTimerRef.current)
+    viewportTimerRef.current = undefined
+  }, [])
+
+  const queueViewportLoad = useCallback((bounds: ClusterBounds) => {
+    cancelQueuedViewportLoad()
+    viewportTimerRef.current = window.setTimeout(() => {
+      viewportTimerRef.current = undefined
+      const loader = clusterLoaderRef.current
+      if (loader) loadClusters(loader, bounds)
+    }, VIEWPORT_IDLE_MS)
+  }, [cancelQueuedViewportLoad])
+
   useEffect(() => {
-    if (!country) return;
-    const aborter = new AbortController()
-    getPhotoClusters(country.id, aborter.signal)
-      .then(setClusterItems)
-      .catch((error) => { if (!axios.isCancel(error)) throw error })
-    return () => aborter.abort()
-  }, [country])
+    if (!country) return
+
+    setClusterItems([])
+    const loader = new PhotoClusterLoader({
+      request: getPhotoClusters,
+      onItems: setClusterItems,
+      // Match the annotation culling margin: each request covers a 1.5x
+      // viewport, so short pans usually need no network request at all.
+      paddingRatio: 0.25,
+    })
+    clusterLoaderRef.current = loader
+    loadClusters(loader, {
+      west: country.extent[0],
+      south: country.extent[1],
+      east: country.extent[2],
+      north: country.extent[3],
+    })
+
+    return () => {
+      cancelQueuedViewportLoad()
+      if (clusterLoaderRef.current === loader) clusterLoaderRef.current = null
+      loader.dispose()
+    }
+  }, [cancelQueuedViewportLoad, country])
 
   // The photo modal needs a full Photo (it reads metadata on first render),
   // while the cluster feed only carries id + thumb — fetch, then open. Same
@@ -76,6 +123,8 @@ export default function ClusterPage() {
     country,
     items: clusterItems,
     onPhotoTap: openPhoto,
+    onViewportChangeStart: cancelQueuedViewportLoad,
+    onViewportChange: queueViewportLoad,
   }
 
   return <>
