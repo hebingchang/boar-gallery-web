@@ -5,6 +5,17 @@ export default {
     "sidebar.shuin": "御朱印",
     "sidebar.lucky": "I'm Feeling Lucky",
 
+    "meta.home.description": "Boar Galleryの写真、パノラマ、撮影情報を閲覧できます。",
+    "meta.map.description": "地域マップや写真マップからBoar Galleryの作品を探せます。",
+    "meta.shuin_list.description": "Boar Galleryに収録された御朱印を閲覧できます。",
+    "meta.photo.title": "写真 #{{id}}",
+    "meta.photo.description": "Boar Galleryの写真 #{{id}} と撮影情報を表示します。",
+    "meta.prefecture.title": "地域の写真",
+    "meta.prefecture.description": "{{name}}の写真を閲覧できます。",
+    "meta.shuin_detail.title": "御朱印 #S{{id}}",
+    "meta.shuin_detail.description": "御朱印 #S{{id}} の画像と収集情報を表示します。",
+    "meta.auth.description": "作者としてログインし、Boar Galleryの写真を管理・アップロードできます。",
+
     "auth.description": "作者ログイン",
     "auth.name": "作者名",
     "auth.password": "パスワード",

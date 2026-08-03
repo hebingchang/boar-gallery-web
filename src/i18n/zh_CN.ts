@@ -5,6 +5,17 @@ export default {
     "sidebar.shuin": "御朱印",
     "sidebar.lucky": "手气不错",
 
+    "meta.home.description": "浏览 Boar Gallery 的摄影作品、全景照片与拍摄信息。",
+    "meta.map.description": "通过地区地图或照片地图探索 Boar Gallery 的摄影作品。",
+    "meta.shuin_list.description": "浏览 Boar Gallery 收录的御朱印。",
+    "meta.photo.title": "照片 #{{id}}",
+    "meta.photo.description": "查看 Boar Gallery 中的照片 #{{id}} 及其拍摄信息。",
+    "meta.prefecture.title": "地区照片",
+    "meta.prefecture.description": "浏览 {{name}} 的摄影作品。",
+    "meta.shuin_detail.title": "御朱印 #S{{id}}",
+    "meta.shuin_detail.description": "查看御朱印 #S{{id}} 的图片与收藏信息。",
+    "meta.auth.description": "登录作者账号，管理或上传 Boar Gallery 的照片。",
+
     "auth.description": "作者登录",
     "auth.name": "作者名称",
     "auth.password": "密码",

@@ -5,6 +5,17 @@ export default {
     "sidebar.shuin": "Shuin",
     "sidebar.lucky": "I'm Feeling Lucky",
 
+    "meta.home.description": "Explore photos, panoramas, and shooting details in Boar Gallery.",
+    "meta.map.description": "Explore Boar Gallery through its region and photo maps.",
+    "meta.shuin_list.description": "Browse the shuin collected in Boar Gallery.",
+    "meta.photo.title": "Photo #{{id}}",
+    "meta.photo.description": "View photo #{{id}} and its shooting details in Boar Gallery.",
+    "meta.prefecture.title": "Regional photos",
+    "meta.prefecture.description": "Browse photos from {{name}}.",
+    "meta.shuin_detail.title": "Shuin #S{{id}}",
+    "meta.shuin_detail.description": "View the image and collection details for shuin #S{{id}}.",
+    "meta.auth.description": "Sign in as an author to manage or upload photos in Boar Gallery.",
+
     "auth.description": "Author sign in",
     "auth.name": "Author name",
     "auth.password": "Password",

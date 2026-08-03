@@ -29,6 +29,7 @@ import { TbPencil } from "react-icons/tb";
 import Zoom from 'react-medium-image-zoom'
 import useAuth from "../hooks/useAuth.ts";
 import { geoAddressParts } from "../utils/geo_i18n.ts";
+import usePageMetadata from "../hooks/usePageMetadata.ts";
 
 const PanoramaViewer = lazy(() => import("../components/panorama_viewer.tsx"));
 
@@ -42,14 +43,30 @@ export default function PhotoPage() {
   const [showHDR, setShowHDR] = useState(false);
 
   useEffect(() => {
-    axios.get<Response<Photo>>('https://api.gallery.boar.ac.cn/photos/get', {
-      params: { id }
+    const controller = new AbortController();
+    setPhoto(undefined);
+
+    void axios.get<Response<Photo>>('https://api.gallery.boar.ac.cn/photos/get', {
+      params: { id },
+      signal: controller.signal,
     }).then((res) => {
-      setPhoto(res.data.payload)
+      if (res.data.payload.id.toString() === id) setPhoto(res.data.payload)
+    }).catch(() => {
+      if (!controller.signal.aborted) setPhoto(undefined)
     })
+
+    return () => controller.abort();
   }, [id])
 
-  if (!photo) return null;
+  const currentPhoto = photo?.id.toString() === id ? photo : undefined;
+  const fallbackTitle = t("meta.photo.title", { id });
+  const pageTitle = currentPhoto?.title?.trim()
+    ? `${currentPhoto.title.trim()} · #${id}`
+    : fallbackTitle;
+  const pageDescription = currentPhoto?.description?.trim() || t("meta.photo.description", { id });
+  usePageMetadata(pageTitle, pageDescription);
+
+  if (!photo || photo.id.toString() !== id) return null;
 
   const locale = i18n.resolvedLanguage ?? i18n.language
   const city = photo.metadata.city

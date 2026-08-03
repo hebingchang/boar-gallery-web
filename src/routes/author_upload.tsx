@@ -24,6 +24,7 @@ import {
   useState,
 } from "react";
 import { useTranslation } from "react-i18next";
+import usePageMetadata from "../hooks/usePageMetadata.ts";
 import {
   TbCircleCheck,
   TbCloudUpload,
@@ -191,6 +192,7 @@ function metadataPayload(metadata: ExifMetadataDraft, place?: Place): PhotoMetad
 
 export default function AuthorUpload() {
   const { t } = useTranslation();
+  usePageMetadata(t("upload.title"), t("upload.source.description"));
   const navigate = useNavigate();
   const { session, logout } = useAuth();
   const photoInputRef = useRef<HTMLInputElement>(null);

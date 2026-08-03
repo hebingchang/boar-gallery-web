@@ -20,6 +20,7 @@ import { IoCalendarOutline, IoLocationOutline } from "react-icons/io5";
 import { useTranslation } from "react-i18next";
 import Zoom from 'react-medium-image-zoom'
 import { geoAddress } from "../utils/geo_i18n.ts";
+import usePageMetadata from "../hooks/usePageMetadata.ts";
 
 export default function ShuinPage() {
   const { id } = useParams()
@@ -34,6 +35,11 @@ export default function ShuinPage() {
       setShuin(res.data.payload)
     })
   }, [id])
+
+  const pageTitle = shuin?.place.name
+    ? `${shuin.place.name} · #S${id}`
+    : t("meta.shuin_detail.title", { id });
+  usePageMetadata(pageTitle, t("meta.shuin_detail.description", { id }));
 
   if (!shuin) return null;
   const locale = i18n.resolvedLanguage ?? i18n.language

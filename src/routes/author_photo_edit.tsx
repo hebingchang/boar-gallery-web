@@ -47,6 +47,7 @@ import {
   uploadPhotoHdr,
   validateHdrFile,
 } from "../services/photo_upload.ts";
+import usePageMetadata from "../hooks/usePageMetadata.ts";
 
 type LoadStatus = "loading" | "ready" | "error" | "not-owner" | "not-found";
 
@@ -107,6 +108,10 @@ export default function AuthorPhotoEdit() {
   const [hdrDeleteTargetId, setHdrDeleteTargetId] = useState<number>();
   const [isDeletingHdr, setIsDeletingHdr] = useState(false);
   const [hdrDeleteError, setHdrDeleteError] = useState("");
+  usePageMetadata(
+    t("photo.manage.title", { id: hasValidPhotoId ? photoId : (id ?? "—") }),
+    t("photo.manage.description"),
+  );
 
   useEffect(() => () => {
     if (localHdrPreviewUrl) URL.revokeObjectURL(localHdrPreviewUrl);

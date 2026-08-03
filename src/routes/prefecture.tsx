@@ -7,6 +7,7 @@ import { Button, Chip, Select, SelectItem } from "@heroui/react";
 import { TbMap } from "react-icons/tb";
 import { useTranslation } from "react-i18next";
 import { geoName } from "../utils/geo_i18n.ts";
+import usePageMetadata from "../hooks/usePageMetadata.ts";
 
 export default function PrefecturePage() {
   const params = useParams()
@@ -19,24 +20,42 @@ export default function PrefecturePage() {
   const base = overlay?.inMap ? '/map' : ''
 
   useEffect(() => {
-    axios.get<Response<Prefecture>>('https://api.gallery.boar.ac.cn/geo/prefecture', {
+    const controller = new AbortController();
+    setPrefecture(undefined);
+
+    void axios.get<Response<Prefecture>>('https://api.gallery.boar.ac.cn/geo/prefecture', {
       params: {
         id: params.prefectureId,
         with_cities: true
-      }
+      },
+      signal: controller.signal,
     }).then((res) => {
-      setPrefecture(res.data.payload)
+      if (res.data.payload.id.toString() === params.prefectureId) setPrefecture(res.data.payload)
+    }).catch(() => {
+      if (!controller.signal.aborted) setPrefecture(undefined)
     })
+
+    return () => controller.abort();
   }, [params.prefectureId]);
 
-  if (!prefecture) return;
+  const currentPrefecture = prefecture?.id.toString() === params.prefectureId
+    ? prefecture
+    : undefined
   const locale = i18n.resolvedLanguage ?? i18n.language
-  const countryCode = prefecture.country.code
-  const prefectureName = geoName(prefecture, locale, {
-    countryCode,
-    level: "prefecture",
-  })
-  const cities = prefecture.cities ?? []
+  const countryCode = currentPrefecture?.country.code ?? ""
+  const prefectureName = currentPrefecture && countryCode
+    ? geoName(currentPrefecture, locale, { countryCode, level: "prefecture" })
+    : t("meta.prefecture.title")
+  const selectedCity = params.cityId
+    ? currentPrefecture?.cities?.find((city) => city.id.toString() === params.cityId)
+    : undefined
+  const areaName = selectedCity && countryCode
+    ? geoName(selectedCity, locale, { countryCode, level: "city" })
+    : prefectureName
+  usePageMetadata(areaName, t("meta.prefecture.description", { name: areaName }));
+
+  if (!currentPrefecture) return null;
+  const cities = currentPrefecture.cities ?? []
   const areas = [{
     id: 0,
     name: t('prefecture.all_area', { name: prefectureName }),

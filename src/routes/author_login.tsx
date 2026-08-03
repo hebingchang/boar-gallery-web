@@ -15,6 +15,7 @@ import { TbEye, TbEyeOff, TbLock, TbUser } from "react-icons/tb";
 import Index from "./index.tsx";
 import useAuth from "../hooks/useAuth.ts";
 import { LoginResponse, Response } from "../models/gallery.ts";
+import usePageMetadata from "../hooks/usePageMetadata.ts";
 
 const LOGIN_URL = "https://api.gallery.boar.ac.cn/auth/login";
 
@@ -29,6 +30,7 @@ export default function AuthorLogin() {
   const [isPasswordVisible, setIsPasswordVisible] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
+  usePageMetadata(t("auth.description"), t("meta.auth.description"));
 
   const requestedDestination = searchParams.get("next");
   const destination = requestedDestination?.startsWith("/") && !requestedDestination.startsWith("//")
@@ -77,7 +79,7 @@ export default function AuthorLogin() {
 
   return (
     <>
-      <Index/>
+      <Index metadata={false}/>
       <Modal
         isOpen={!isAuthenticated}
         onOpenChange={(isOpen) => {
