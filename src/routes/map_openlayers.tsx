@@ -788,7 +788,7 @@ export default function MapPage() {
           // overlay relies on it, also under prefers-reduced-motion)
           featureById[id] = feature
           if (revealDone) continue
-          const extent = geometry.getExtent()
+          const extent = largestPart(geometry as MultiPolygon).getExtent()
           const cx = (extent[0] + extent[2]) / 2
           centers.push([id, cx])
           minX = Math.min(minX, cx)
