@@ -1,6 +1,7 @@
 {
   "name": "boar-gallery",
   "private": true,
+  "license": "PolyForm-Noncommercial-1.0.0",
   "packageManager": "bun@1.3.14",
   "version": "0.0.0",
   "type": "module",
