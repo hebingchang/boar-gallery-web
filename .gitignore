@@ -20,3 +20,9 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# emitted by `tsc -b` (tsconfig.node.json is composite); vite.config.js would
+# shadow vite.config.ts
+*.tsbuildinfo
+/vite.config.js
+/vite.config.d.ts

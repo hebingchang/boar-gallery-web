@@ -114,17 +114,15 @@ export default function Root() {
   return (
     <MapTokenContext.Provider value={{ token, setToken }}>
       <LoadingContext.Provider value={{ loading, setLoading }}>
-        {/* dark-mode glows: shown by opacity, not display, so they fade with a
-            theme change (`theme-changing` in index.css) */}
         <div aria-hidden="true"
-             className="fixed hidden md:block opacity-0 dark:opacity-70 -bottom-[40%] -left-[20%] pointer-events-none">
+             className="fixed hidden dark:md:block dark:opacity-70 -bottom-[40%] -left-[20%] pointer-events-none">
           <img src={gradLeft}
                className="relative opacity-0 shadow-black/5 data-[loaded=true]:opacity-100 shadow-none transition-transform-opacity motion-reduce:transition-none duration-300! rounded-large"
                alt="left background" data-loaded="true"/>
         </div>
 
         <div aria-hidden="true"
-             className="fixed hidden md:block opacity-0 dark:opacity-70 -top-[80%] -right-[60%] 2xl:-top-[60%] 2xl:-right-[45%] rotate-12 pointer-events-none">
+             className="fixed hidden dark:md:block dark:opacity-70 -top-[80%] -right-[60%] 2xl:-top-[60%] 2xl:-right-[45%] rotate-12 pointer-events-none">
           <img src={gradRight}
                className="relative opacity-0 shadow-black/5 data-[loaded=true]:opacity-100 shadow-none transition-transform-opacity motion-reduce:transition-none duration-300! rounded-large"
                alt="right background" data-loaded="true"/>
@@ -307,8 +305,7 @@ export default function Root() {
                     <ListboxItem
                       key={r.route}
                       href={r.route}
-                      // a link: its own colour, not an inherited one (see `theme-changing` in index.css)
-                      className="px-4 py-3 text-foreground"
+                      className="px-4 py-3"
                       startContent={r.icon}
                     >
                       <p className="text-medium font-bold">{t(r.text)}</p>

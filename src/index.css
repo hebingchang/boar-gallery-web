@@ -52,31 +52,20 @@
     top: 0;
     height: 5rem;
     pointer-events: none;
+    background: linear-gradient(
+        to bottom,
+        hsl(var(--heroui-background) / 0.8) 0%,
+        hsl(var(--heroui-background) / 0.72) 20%,
+        hsl(var(--heroui-background) / 0.52) 40%,
+        hsl(var(--heroui-background) / 0.28) 60%,
+        hsl(var(--heroui-background) / 0.08) 80%,
+        hsl(var(--heroui-background) / 0) 100%
+    );
 }
 
-.scroll-edge-soft::before,
 .scroll-edge-soft > span {
-    content: '';
     position: absolute;
     inset: 0;
-}
-
-/* The tint, under the blur layers: 80% background colour at the top, fading
-   out. A plain colour with a mask rather than a gradient of colours, so it
-   fades with the rest of the page on a theme change (`theme-changing`). The
-   mask sits on this layer only: on .scroll-edge-soft it would make that the
-   backdrop root and the blur layers would see nothing. */
-.scroll-edge-soft::before {
-    background-color: hsl(var(--heroui-background) / 0.8);
-    mask-image: linear-gradient(
-        to bottom,
-        #000 0%,
-        rgb(0 0 0 / 0.9) 20%,
-        rgb(0 0 0 / 0.65) 40%,
-        rgb(0 0 0 / 0.35) 60%,
-        rgb(0 0 0 / 0.1) 80%,
-        transparent 100%
-    );
 }
 
 .scroll-edge-soft > span:nth-child(1) {
@@ -205,43 +194,26 @@
 }
 
 /*
-  A theme change fades the whole page as one: for the moment of the change
-  (dark_mode_provider.tsx puts `theme-changing` on <html>), every element gets
-  the same transition of its colours, in place of its own transitions. Opacity
-  too, for the background glows shown only in dark mode; and visibility and
-  display, so what hides meanwhile (the mobile menu closed right after a
-  toggle) still fades out instead of vanishing. 300ms = THEME_FADE_MS.
-
-  Links (<a href>) need a text colour of their own, such as text-foreground,
-  not an inherited one. In Chrome, a link that inherits its colour restarts
-  its transition every frame while its parent fades, so it lags behind. When
-  its children's transitions end, they flash back to the old colour.
+  A theme change crossfades a snapshot of the page (dark_mode_provider.tsx
+  starts a view transition). Meanwhile elements' own transitions are off, so
+  the new snapshot already has its final colours: HeroUI fades some
+  backgrounds (pressable cards, buttons) but not the text on them.
 */
-html.theme-changing,
-html.theme-changing *,
-html.theme-changing *::before,
-html.theme-changing *::after {
-    /* one shorthand: a separate transition-behavior gets reordered before it
-       by the CSS minifier, and the shorthand then resets it */
-    transition:
-        color 300ms ease-in-out,
-        background-color 300ms ease-in-out,
-        border-color 300ms ease-in-out,
-        outline-color 300ms ease-in-out,
-        text-decoration-color 300ms ease-in-out,
-        fill 300ms ease-in-out,
-        stroke 300ms ease-in-out,
-        box-shadow 300ms ease-in-out,
-        opacity 300ms ease-in-out,
-        visibility 300ms ease-in-out allow-discrete,
-        display 300ms ease-in-out allow-discrete !important;
+:root:active-view-transition *,
+:root:active-view-transition *::before,
+:root:active-view-transition *::after {
+    transition: none !important;
 }
 
 /* like iOS with Reduce Transparency: opaque surfaces, no see-through blur */
 @media (prefers-reduced-transparency: reduce) {
-    .scroll-edge-soft::before {
-        background-color: hsl(var(--heroui-background));
-        mask-image: linear-gradient(to bottom, #000 80%, transparent 100%);
+    .scroll-edge-soft {
+        background: linear-gradient(
+            to bottom,
+            hsl(var(--heroui-background)) 0%,
+            hsl(var(--heroui-background)) 80%,
+            hsl(var(--heroui-background) / 0) 100%
+        );
     }
 
     .scroll-edge-soft > span {

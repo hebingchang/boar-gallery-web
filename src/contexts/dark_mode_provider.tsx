@@ -1,4 +1,5 @@
-import { PropsWithChildren, SetStateAction, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { PropsWithChildren, SetStateAction, useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
+import { flushSync } from "react-dom";
 import { DarkModeContext } from "./dark_mode.ts";
 
 const STORAGE_KEY = "darkMode";
@@ -27,29 +28,23 @@ function getInitialValue() {
   return getSystemPreference();
 }
 
-// How long a theme change fades for; the `theme-changing` rule in index.css
-// uses the same duration.
-const THEME_FADE_MS = 300;
-
 export function DarkModeProvider({ children }: PropsWithChildren) {
   const [value, setValue] = useState(getInitialValue);
-  const fadeEnd = useRef<number | undefined>(undefined);
 
-  // Every theme change goes through here. While <html> has `theme-changing`,
-  // index.css gives every element the same colour transition, so the page
-  // fades as one. On their own, HeroUI animates some backgrounds (pressable
-  // cards, buttons) but not the text on them, so masonry cards stayed light
-  // under titles that had already turned light, and the titles vanished.
-  // Changing again mid-fade just turns back from the current colours.
+  // Every theme change goes through here: the browser crossfades a snapshot of
+  // the page into the new theme (see index.css). Fading each element's own
+  // colours instead fails in Safari: text restarts its fade every frame while
+  // its parent fades, falls far behind its background, and vanishes.
   const setTheme = useCallback((next: SetStateAction<boolean>) => {
-    const root = document.documentElement;
-    root.classList.add("theme-changing");
-    window.clearTimeout(fadeEnd.current);
-    fadeEnd.current = window.setTimeout(() => root.classList.remove("theme-changing"), THEME_FADE_MS + 50);
-    setValue(next);
+    if (!document.startViewTransition) {
+      setValue(next);
+      return;
+    }
+    document.startViewTransition(() => flushSync(() => setValue(next)));
   }, []);
 
-  // a layout effect, so <html> switches in the same frame as <main>
+  // a layout effect, so <html> switches inside the flushSync above, before the
+  // new snapshot is taken
   useLayoutEffect(() => {
     const root = document.documentElement;
     root.classList.add(value ? "dark" : "light");
