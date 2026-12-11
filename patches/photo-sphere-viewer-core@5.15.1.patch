@@ -1,8 +1,9 @@
 diff --git a/index.cjs b/index.cjs
 --- a/index.cjs
 +++ b/index.cjs
-@@ -6170,5 +6170,16 @@ class Viewer extends TypedEventTarget {
-   */
+@@ -6175,6 +6175,17 @@ var Viewer = class extends TypedEventTarget {
+    * @returns promise resolved with false if the loading was aborted by another call
+    */
    setPanorama(path, options = {}) {
 +    const displayedPanorama = this.state.textureData?.panorama;
 +    if (displayedPanorama !== void 0 && path === displayedPanorama && this.config.panorama !== displayedPanorama) {
@@ -18,7 +19,7 @@ diff --git a/index.cjs b/index.cjs
      this.textureLoader.abortLoading();
      this.state.transitionAnimation?.cancel();
      const transition = this.dataHelper.getTransitionOptions(options);
-@@ -6194,7 +6205,7 @@ class Viewer extends TypedEventTarget {
+@@ -6203,7 +6214,7 @@ var Viewer = class extends TypedEventTarget {
        this.config.panoData = options.panoData;
      }
      const done = (err) => {
@@ -30,8 +31,9 @@ diff --git a/index.cjs b/index.cjs
 diff --git a/index.module.js b/index.module.js
 --- a/index.module.js
 +++ b/index.module.js
-@@ -6152,5 +6152,16 @@ class Viewer extends TypedEventTarget {
-   */
+@@ -6157,6 +6157,17 @@ var Viewer = class extends TypedEventTarget {
+    * @returns promise resolved with false if the loading was aborted by another call
+    */
    setPanorama(path, options = {}) {
 +    const displayedPanorama = this.state.textureData?.panorama;
 +    if (displayedPanorama !== void 0 && path === displayedPanorama && this.config.panorama !== displayedPanorama) {
@@ -47,7 +49,7 @@ diff --git a/index.module.js b/index.module.js
      this.textureLoader.abortLoading();
      this.state.transitionAnimation?.cancel();
      const transition = this.dataHelper.getTransitionOptions(options);
-@@ -6176,7 +6187,7 @@ class Viewer extends TypedEventTarget {
+@@ -6185,7 +6196,7 @@ var Viewer = class extends TypedEventTarget {
        this.config.panoData = options.panoData;
      }
      const done = (err) => {

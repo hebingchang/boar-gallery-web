@@ -1,5 +1,5 @@
 import { HeroUIProvider, Spinner } from "@heroui/react";
-import { Navigate, Route, Routes, useNavigate } from "react-router-dom";
+import { Navigate, Route, Routes, useNavigate } from "react-router";
 import { lazy, Suspense } from "react";
 import Root from "./routes/root.tsx";
 import Index from "./routes";

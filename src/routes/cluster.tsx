@@ -2,7 +2,7 @@ import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import { Country, Photo, PhotoClusterItem } from "../models/gallery.ts";
 import axios from "axios";
 import { MapTokenContext, MapType } from "../contexts/map_token.tsx";
-import { useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
 import { mapkitLanguage } from "../components/mapkit_loader.ts";
 import PhotoModal from "../components/photo_modal.tsx";

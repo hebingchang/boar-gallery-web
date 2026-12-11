@@ -1,4 +1,4 @@
-import { useParams } from "react-router-dom";
+import { useParams } from "react-router";
 import { useEffect, useState, cloneElement, MouseEvent } from "react";
 import { Shuin, Response } from "../models/gallery.ts";
 import axios from "axios";
@@ -12,7 +12,7 @@ import {
   Image,
   Link,
 } from "@heroui/react";
-import moment from "moment/moment";
+import dayjs from "../utils/dayjs.ts";
 import useMediaQuery from "../hooks/useMediaQuery.tsx";
 import DialogMap from "../components/dialog_map.tsx";
 import { MdOutlineOpenInNew } from "react-icons/md";
@@ -84,7 +84,7 @@ export default function ShuinPage() {
         <CardFooter
           className="justify-between before:bg-white/10 border-white/20 border-1 overflow-hidden py-1 absolute before:rounded-xl rounded-large bottom-1 shadow-small right-1 z-10 w-auto font-normal">
           <div
-            className='text-tiny md:text-small text-white/80'>&copy; {moment(shuin.date).year()} {shuin.place.name}</div>
+            className='text-tiny md:text-small text-white/80'>&copy; {dayjs(shuin.date).year()} {shuin.place.name}</div>
         </CardFooter>
       </Card>
 
@@ -113,7 +113,7 @@ export default function ShuinPage() {
                 <div className='flex items-center text-default-500 gap-2'>
                   <IoCalendarOutline size={20}/>
                   <div>
-                    {moment(shuin.date).format('YYYY/MM')}
+                    {dayjs(shuin.date).format('YYYY/MM')}
                   </div>
                 </div>
               </div>

@@ -2,9 +2,9 @@ import React from 'react'
 import ReactDOM from 'react-dom/client'
 import {
   BrowserRouter,
-} from "react-router-dom";
+} from "react-router";
 import './index.css'
-import 'unfonts.css'
+import '@fontsource-variable/dancing-script'
 import App from "./App.tsx";
 import i18n from "i18next";
 import { initReactI18next } from "react-i18next";

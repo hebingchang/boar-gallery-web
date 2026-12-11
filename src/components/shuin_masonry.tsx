@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import axios from "axios";
 import { Response, Shuin } from "../models/gallery.ts";
-import { Card, Image, CardFooter, CardBody, useDisclosure } from "@heroui/react";
+import { Card, CardFooter, CardBody, useDisclosure } from "@heroui/react";
+import MasonryImage from "./masonry_image.tsx";
 import useMediaQuery from "../hooks/useMediaQuery.tsx";
 import { useWindowSize } from "@react-hook/window-size";
 import {
@@ -11,7 +12,7 @@ import {
   usePositioner,
   useScroller
 } from "masonic";
-import { useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router";
 import ShuinModal from "./shuin_modal.tsx";
 import { useTranslation } from "react-i18next";
 
@@ -35,13 +36,20 @@ export default function ShuinMasonry() {
   const { scrollTop, isScrolling } = useScroller(offset);
 
   useEffect(() => {
+    // a superseded first page (StrictMode's second mount in dev) must not land
+    // after more pages were appended: it would shrink the list under masonic
+    const controller = new AbortController()
     axios.get<Response<Shuin[]>>('https://api.gallery.boar.ac.cn/shuin/all', {
       params: {
         page_size: 20
-      }
+      },
+      signal: controller.signal,
     }).then(res => {
       setShuin(res.data.payload)
+    }).catch((err) => {
+      if (!axios.isCancel(err)) throw err
     })
+    return () => controller.abort()
   }, [])
 
   const maybeLoadMore = useInfiniteLoader((startIndex, stopIndex, items) => {
@@ -99,18 +107,7 @@ const MasonryCard = ({ data }: { data: Shuin }) => {
     onPress={isDesktop ? openPhotoModel : undefined}
   >
     <CardBody className="overflow-visible p-0" onClick={isDesktop ? undefined : openPhotoModel}>
-      <Image
-        className="object-cover"
-        draggable={false}
-        classNames={{
-          img: 'pointer-events-none',
-          blurredImg: 'pointer-events-none'
-        }}
-        src={data.thumb_file.url}
-        width={data.thumb_file.width}
-        height={data.thumb_file.height}
-        style={{ height: 'auto' }}
-      />
+      <MasonryImage src={data.thumb_file.url} width={data.thumb_file.width} height={data.thumb_file.height}/>
     </CardBody>
     <CardFooter className="text-small justify-between flex-wrap">
       <b>

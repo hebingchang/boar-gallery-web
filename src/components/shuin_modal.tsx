@@ -7,7 +7,7 @@ import {
   ModalBody, Spacer, Card, CardFooter, Button, Chip
 } from "@heroui/react";
 import { IoCalendarOutline, IoLocationOutline, IoPricetagOutline } from "react-icons/io5";
-import moment from "moment";
+import dayjs from "../utils/dayjs.ts";
 import useMediaQuery from "../hooks/useMediaQuery.tsx";
 import DialogMap from "./dialog_map.tsx";
 import { MdOutlineOpenInNew } from "react-icons/md";
@@ -76,7 +76,7 @@ export default function ShuinModal(props: ShuinModalProps) {
                 <CardFooter
                   className="justify-between before:bg-white/10 border-white/20 border-1 overflow-hidden py-1 absolute before:rounded-xl rounded-large bottom-1 shadow-small right-1 z-10 w-auto font-normal">
                   <div
-                    className='text-tiny md:text-small text-black/80'>&copy; {moment(shuin.date).year()} {shuin.place.name}</div>
+                    className='text-tiny md:text-small text-black/80'>&copy; {dayjs(shuin.date).year()} {shuin.place.name}</div>
                 </CardFooter>
               </Card>
             </ModalHeader>
@@ -101,7 +101,7 @@ export default function ShuinModal(props: ShuinModalProps) {
                   <div className='flex items-center text-small text-default-500 gap-1.5'>
                     <IoCalendarOutline size={18}/>
                     <div>
-                      {moment(shuin.date).format('YYYY/MM')}
+                      {dayjs(shuin.date).format('YYYY/MM')}
                     </div>
                   </div>
 
@@ -180,7 +180,7 @@ export default function ShuinModal(props: ShuinModalProps) {
                     <CardFooter
                       className="justify-between before:bg-white/10 border-white/20 border-1 overflow-hidden py-1 absolute before:rounded-xl rounded-large bottom-1 shadow-small right-1 z-10 w-auto font-normal">
                       <div
-                        className='text-tiny md:text-small text-black/80'>&copy; {moment(shuin.date).year()} {shuin.place.name}</div>
+                        className='text-tiny md:text-small text-black/80'>&copy; {dayjs(shuin.date).year()} {shuin.place.name}</div>
                     </CardFooter>
                   </Card>
                 </div>
@@ -204,7 +204,7 @@ export default function ShuinModal(props: ShuinModalProps) {
                   <div className='flex items-center gap-4'>
                     <div className='flex items-center text-default-500 gap-1 text-small'>
                       <IoCalendarOutline size={20}/>
-                      {moment(shuin.date).format('YYYY/MM')}
+                      {dayjs(shuin.date).format('YYYY/MM')}
                     </div>
 
                     <div className='flex items-center text-default-500 gap-1 text-small'>

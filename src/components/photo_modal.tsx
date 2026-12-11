@@ -7,7 +7,7 @@ import {
   ModalBody, Link, Spacer, Card, CardFooter, CardHeader, CardBody, Divider, Button, Skeleton
 } from "@heroui/react";
 import { IoCalendarOutline, IoLocationOutline } from "react-icons/io5";
-import moment from "moment";
+import dayjs from "../utils/dayjs.ts";
 import useMediaQuery from "../hooks/useMediaQuery.tsx";
 import ManufactureIcon from "./manufacture_icon.tsx";
 import DialogMap from "./dialog_map.tsx";
@@ -49,8 +49,8 @@ export default function PhotoModal(props: PhotoModalProps) {
   const isPanorama = photo.type === "panorama";
   const isPortrait = !isPanorama && photo.thumb_file.width <= photo.thumb_file.height;
   const panoramaHeight = isDesktop ? "min(52dvh, 32rem)" : "min(48dvh, 24rem)";
-  const copyrightText = `© ${moment(photo.metadata.datetime).year()} ${photo.author?.name ?? ""}`.trim();
-  const photoDateTime = moment(photo.metadata.datetime).utcOffset(`+${photo.metadata.timezone.split('+')[1]}`).format('Y/M/D HH:mm ([GMT]Z)');
+  const copyrightText = `© ${dayjs(photo.metadata.datetime).year()} ${photo.author?.name ?? ""}`.trim();
+  const photoDateTime = dayjs(photo.metadata.datetime).utcOffset(`+${photo.metadata.timezone.split('+')[1]}`).format('YYYY/M/D HH:mm ([GMT]Z)');
   const locale = i18n.resolvedLanguage ?? i18n.language
 
   const cityLinks = useMemo(() => {

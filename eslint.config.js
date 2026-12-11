@@ -1,37 +1,34 @@
 import eslint from "@eslint/js";
-import typescriptEslint from "@typescript-eslint/eslint-plugin";
-import typescriptParser from "@typescript-eslint/parser";
+import { defineConfig } from "eslint/config";
+import tseslint from "typescript-eslint";
 import globals from "globals";
 import reactHooks from "eslint-plugin-react-hooks";
-import reactRefresh from "eslint-plugin-react-refresh";
+import { reactRefresh } from "eslint-plugin-react-refresh";
 
-export default [
+export default defineConfig(
   {
     ignores: ["dist"],
   },
   eslint.configs.recommended,
   {
     files: ["src/**/*.{ts,tsx}"],
+    extends: [tseslint.configs.recommended],
     languageOptions: {
       ecmaVersion: "latest",
       globals: {
         ...globals.browser,
         mapkit: "readonly",
       },
-      parser: typescriptParser,
-      parserOptions: {
-        ecmaFeatures: { jsx: true },
-        sourceType: "module",
-      },
     },
     plugins: {
-      "@typescript-eslint": typescriptEslint,
       "react-hooks": reactHooks,
-      "react-refresh": reactRefresh,
+      "react-refresh": reactRefresh.plugin,
     },
     rules: {
-      ...typescriptEslint.configs.recommended.rules,
-      ...reactHooks.configs.recommended.rules,
+      // react-hooks 7's recommended preset also turns on the React Compiler
+      // rules; the app doesn't use the compiler yet, so keep the classic pair
+      "react-hooks/rules-of-hooks": "error",
+      "react-hooks/exhaustive-deps": "warn",
       "react-refresh/only-export-components": [
         "warn",
         { allowConstantExport: true },
@@ -44,4 +41,4 @@ export default [
       globals: globals.node,
     },
   },
-];
+);

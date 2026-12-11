@@ -34,7 +34,7 @@ import {
   TbPlus,
   TbSparkles,
 } from "react-icons/tb";
-import { Navigate, useNavigate } from "react-router-dom";
+import { Navigate, useNavigate } from "react-router";
 import useAuth from "../hooks/useAuth.ts";
 import {
   ExifMetadataDraft,

@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { useLocation, useSearchParams } from "react-router-dom";
+import { useLocation, useSearchParams } from "react-router";
 import MapViewSwitcher, { MapView } from "../components/map_view_switcher.tsx";
 import RegionsMap from "./map_openlayers.tsx";
 import PhotosMap from "./cluster.tsx";

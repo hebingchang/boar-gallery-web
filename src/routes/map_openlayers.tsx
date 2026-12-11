@@ -11,12 +11,13 @@ import { Fill, Stroke, Style, Text } from 'ol/style.js';
 import { defaults as defaultInteractions } from 'ol/interaction/defaults';
 import { easeOut } from 'ol/easing';
 import { getArea } from 'ol/sphere';
+import { getCenter } from 'ol/extent';
 import { MultiPolygon, Point, Polygon } from "ol/geom";
 import Feature, { FeatureLike } from "ol/Feature";
 import { useTranslation } from "react-i18next";
 import { Select, SelectItem, Spinner } from "@heroui/react";
 import { TbPhoto } from "react-icons/tb";
-import { useNavigate, useOutlet } from "react-router-dom";
+import { useNavigate, useOutlet } from "react-router";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import useDarkMode from "../hooks/useDarkMode.ts";
 import './map_openlayers.css';
@@ -182,7 +183,9 @@ function largestPart(geometry: MultiPolygon): MultiPolygon {
       largest = polygon
     }
   }
-  const part = new MultiPolygon([(largest ?? geometry.getPolygon(0)).getCoordinates()])
+  // getPolygon() is null only for an empty MultiPolygon: nothing to pick then
+  const polygon = largest ?? geometry.getPolygon(0)
+  const part = polygon ? new MultiPolygon([polygon.getCoordinates()]) : geometry
   largestPartCache.set(geometry, part)
   return part
 }
@@ -190,7 +193,10 @@ function largestPart(geometry: MultiPolygon): MultiPolygon {
 function fixedLabelPoint(geometry: MultiPolygon): Point {
   const cached = labelPointCache.get(geometry)
   if (cached) return cached
-  const [x, y] = largestPart(geometry).getPolygon(0).getInteriorPoint().getCoordinates()
+  const polygon = largestPart(geometry).getPolygon(0)
+  const [x, y] = polygon
+    ? polygon.getInteriorPoint().getCoordinates()
+    : getCenter(geometry.getExtent())
   const point = new Point([x, y])
   labelPointCache.set(geometry, point)
   return point
@@ -650,7 +656,7 @@ export default function MapPage() {
 
       // ---- layers --------------------------------------------------------
 
-      const source = new VectorSource({
+      const source = new VectorSource<Feature>({
         url: `/geojson/${country.code}.json`,
         format: new GeoJSON(),
       })
@@ -1104,7 +1110,7 @@ export default function MapPage() {
         lastPixel = null
         clearHover()
       }
-      viewport.addEventListener('pointerleave', onPointerLeave)
+      viewport?.addEventListener('pointerleave', onPointerLeave)
 
       olMap.on('click', (e) => {
         // pointer-events CSS already shields the canvas while the list is up,
@@ -1175,7 +1181,7 @@ export default function MapPage() {
         if (raf) cancelAnimationFrame(raf)
         if (navTimer) window.clearTimeout(navTimer)
         if (hoverClearTimer) window.clearTimeout(hoverClearTimer)
-        viewport.removeEventListener('pointerleave', onPointerLeave)
+        viewport?.removeEventListener('pointerleave', onPointerLeave)
         resizeObserver.disconnect()
         olMap.setTarget(undefined)
         if (import.meta.env.DEV) {

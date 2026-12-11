@@ -1,3 +1,7 @@
+/* pin Tailwind's layer order: the layer(base) imports below would otherwise
+   declare `base` ahead of `theme` */
+@layer properties, theme, base, components, utilities;
+
 @import 'mapbox-gl/dist/mapbox-gl.css' layer(base);
 @import 'ol/ol.css' layer(base);
 

@@ -1,5 +1,5 @@
 import PhotoMasonry from "../components/photo_masonry.tsx";
-import { useNavigate, useOutletContext, useParams } from "react-router-dom";
+import { useNavigate, useOutletContext, useParams } from "react-router";
 import { useEffect, useState } from "react";
 import axios from "axios";
 import { Prefecture, Response } from "../models/gallery.ts";

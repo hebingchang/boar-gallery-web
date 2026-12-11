@@ -13,6 +13,8 @@
     "isolatedModules": true,
     "noEmit": true,
     "jsx": "react-jsx",
+    /* TS 6+ no longer auto-includes global @types packages */
+    "types": ["apple-mapkit-js-browser"],
 
     /* Linting */
     "strict": true,

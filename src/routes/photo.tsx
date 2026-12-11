@@ -1,4 +1,4 @@
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router";
 import { lazy, Suspense, useEffect, useState, cloneElement, MouseEvent } from "react";
 import { Photo, Response } from "../models/gallery.ts";
 import axios from "axios";
@@ -14,7 +14,7 @@ import {
   Switch,
   Tooltip
 } from "@heroui/react";
-import moment from "moment/moment";
+import dayjs from "../utils/dayjs.ts";
 import useMediaQuery from "../hooks/useMediaQuery.tsx";
 import ManufactureIcon from "../components/manufacture_icon.tsx";
 import DialogMap from "../components/dialog_map.tsx";
@@ -72,7 +72,7 @@ export default function PhotoPage() {
   const city = photo.metadata.city
   const locationParts = city ? geoAddressParts(city, locale) : []
   const isPanorama = photo.type === "panorama";
-  const copyrightText = `© ${moment(photo.metadata.datetime).year()} ${photo.author?.name ?? ""}`.trim();
+  const copyrightText = `© ${dayjs(photo.metadata.datetime).year()} ${photo.author?.name ?? ""}`.trim();
 
   return (
     <div className='scrollbar-hide px-[10px] md:px-[20px] box-content pt-4 pb-12'>
@@ -204,7 +204,7 @@ export default function PhotoPage() {
                 <div className='flex items-center text-default-500 gap-2'>
                   <IoCalendarOutline size={20}/>
                   <div>
-                    {moment(photo.metadata.datetime).utcOffset(`+${photo.metadata.timezone.split('+')[1]}`).format('M/D HH:mm ([GMT]Z)')}
+                    {dayjs(photo.metadata.datetime).utcOffset(`+${photo.metadata.timezone.split('+')[1]}`).format('M/D HH:mm ([GMT]Z)')}
                   </div>
                 </div>
 

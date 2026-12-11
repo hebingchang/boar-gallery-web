@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { useLocation, useOutlet } from "react-router-dom";
+import { useLocation, useOutlet } from "react-router";
 
 // While a page fades out it stays mounted ~150ms after the URL has changed.
 // Its frozen route context (useParams, nested outlets) keeps old values, but

@@ -10,7 +10,7 @@ import {
 } from "@heroui/react";
 import useDarkMode from "../hooks/useDarkMode.ts";
 import { TbBook, TbHome, TbLogout, TbMap, TbMoon, TbPhotoPlus, TbSun, TbUserCircle } from "react-icons/tb";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router";
 import AnimatedOutlet from "../components/animated_outlet.tsx";
 import { LoadingContext } from "../contexts/loading";
 import { useEffect, useState } from "react";
@@ -19,7 +19,7 @@ import axios from "axios";
 import { Response } from "../models/gallery.ts";
 import { HiOutlineTranslate } from "react-icons/hi";
 import { useTranslation } from "react-i18next";
-import moment from "moment";
+import dayjs from "../utils/dayjs.ts";
 import gradLeft from '../assets/gradients/left.png';
 import gradRight from '../assets/gradients/right.png';
 import { FaDice } from "react-icons/fa6";
@@ -62,7 +62,7 @@ export default function Root() {
     <Divider className='mt-4 mb-4'/>
 
     <div className='text-tiny text-default-300 px-4'>
-      <p>{t('copyright.reserved', { year: moment().year() })}</p>
+      <p>{t('copyright.reserved', { year: dayjs().year() })}</p>
       <p className='mt-2'>{t('copyright.description')}</p>
     </div>
   </div>;
@@ -210,7 +210,7 @@ export default function Root() {
               <Divider className='mt-4 mb-4'/>
 
               <div className='text-tiny text-default-400'>
-                <p>{t('copyright.reserved', { year: moment().year() })}</p>
+                <p>{t('copyright.reserved', { year: dayjs().year() })}</p>
                 <p className='mt-2'>{t('copyright.description')}</p>
               </div>
             </NavbarMenu>

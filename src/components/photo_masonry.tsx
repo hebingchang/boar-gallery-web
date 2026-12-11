@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import axios from "axios";
 import { Photo, Response } from "../models/gallery.ts";
-import { Card, Image, CardFooter, CardBody, useDisclosure } from "@heroui/react";
+import { Card, CardFooter, CardBody, useDisclosure } from "@heroui/react";
 import useMediaQuery from "../hooks/useMediaQuery.tsx";
 import PhotoModal from "../components/photo_modal.tsx";
+import MasonryImage from "./masonry_image.tsx";
 import { useWindowSize } from "@react-hook/window-size";
 import {
   useContainerPosition,
@@ -12,7 +13,7 @@ import {
   usePositioner,
   useScroller
 } from "masonic";
-import { useNavigate, useOutletContext } from "react-router-dom";
+import { useNavigate, useOutletContext } from "react-router";
 import { useTranslation } from "react-i18next";
 import { TbPanoramaHorizontal } from "react-icons/tb";
 import { geoAddress, geoName } from "../utils/geo_i18n.ts";
@@ -47,14 +48,21 @@ export default function PhotoMasonry(props: { prefectureId?: string, cityId?: st
   }), [props.cityId, props.prefectureId])
 
   useEffect(() => {
+    // a superseded first page (StrictMode's second mount in dev) must not land
+    // after more pages were appended: it would shrink the list under masonic
+    const controller = new AbortController()
     axios.get<Response<Photo[]>>('https://api.gallery.boar.ac.cn/photos/all', {
       params: {
         ...query,
         page_size: 20
-      }
+      },
+      signal: controller.signal,
     }).then(res => {
       setPhotos(res.data.payload)
+    }).catch((err) => {
+      if (!axios.isCancel(err)) throw err
     })
+    return () => controller.abort()
   }, [query])
 
   const maybeLoadMore = useInfiniteLoader((startIndex, stopIndex, items) => {
@@ -141,18 +149,7 @@ const MasonryCard = ({ data, onOpenPhoto }: { data: Photo, onOpenPhoto: (photo: 
     onPress={isDesktop ? openPhotoModal : undefined}
   >
     <CardBody className="relative overflow-visible p-0" onClick={isDesktop ? undefined : openPhotoModal}>
-      <Image
-        className="object-cover"
-        draggable={false}
-        classNames={{
-          img: 'pointer-events-none',
-          blurredImg: 'pointer-events-none'
-        }}
-        src={data.thumb_file.url}
-        width={data.thumb_file.width}
-        height={data.thumb_file.height}
-        style={{ height: 'auto' }}
-      />
+      <MasonryImage src={data.thumb_file.url} width={data.thumb_file.width} height={data.thumb_file.height}/>
       {data.type === "panorama" ? (
         <span
           role="img"

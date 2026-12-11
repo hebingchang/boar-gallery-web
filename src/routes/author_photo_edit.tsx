@@ -30,7 +30,7 @@ import {
   TbSparkles,
   TbTrash,
 } from "react-icons/tb";
-import { Navigate, useNavigate, useParams } from "react-router-dom";
+import { Navigate, useNavigate, useParams } from "react-router";
 import useAuth from "../hooks/useAuth.ts";
 import type { Photo, PhotoType, Response } from "../models/gallery.ts";
 import {
