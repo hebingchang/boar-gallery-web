@@ -194,15 +194,24 @@
 }
 
 /*
-  A theme change crossfades a snapshot of the page (dark_mode_provider.tsx
-  starts a view transition). Meanwhile elements' own transitions are off, so
-  the new snapshot already has its final colours: HeroUI fades some
-  backgrounds (pressable cards, buttons) but not the text on them.
+  A theme change fades the colour variables on <html> (dark_mode_provider.tsx).
+  Meanwhile elements' own transitions are off: they would chase the changing
+  colours and lag behind the rest of the page.
 */
-:root:active-view-transition *,
-:root:active-view-transition *::before,
-:root:active-view-transition *::after {
+html.theme-fading *,
+html.theme-fading *::before,
+html.theme-fading *::after {
     transition: none !important;
+}
+
+/* the background glows (root.tsx) show in dark mode; a variable, so they fade
+   with the theme */
+:root {
+    --glow-opacity: 0;
+}
+
+.dark {
+    --glow-opacity: 0.7;
 }
 
 /* like iOS with Reduce Transparency: opaque surfaces, no see-through blur */

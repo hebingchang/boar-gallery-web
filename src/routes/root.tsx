@@ -115,21 +115,20 @@ export default function Root() {
     <MapTokenContext.Provider value={{ token, setToken }}>
       <LoadingContext.Provider value={{ loading, setLoading }}>
         <div aria-hidden="true"
-             className="fixed hidden dark:md:block dark:opacity-70 -bottom-[40%] -left-[20%] pointer-events-none">
+             className="fixed hidden md:block opacity-(--glow-opacity) -bottom-[40%] -left-[20%] pointer-events-none">
           <img src={gradLeft}
                className="relative opacity-0 shadow-black/5 data-[loaded=true]:opacity-100 shadow-none transition-transform-opacity motion-reduce:transition-none duration-300! rounded-large"
                alt="left background" data-loaded="true"/>
         </div>
 
         <div aria-hidden="true"
-             className="fixed hidden dark:md:block dark:opacity-70 -top-[80%] -right-[60%] 2xl:-top-[60%] 2xl:-right-[45%] rotate-12 pointer-events-none">
+             className="fixed hidden md:block opacity-(--glow-opacity) -top-[80%] -right-[60%] 2xl:-top-[60%] 2xl:-right-[45%] rotate-12 pointer-events-none">
           <img src={gradRight}
                className="relative opacity-0 shadow-black/5 data-[loaded=true]:opacity-100 shadow-none transition-transform-opacity motion-reduce:transition-none duration-300! rounded-large"
                alt="right background" data-loaded="true"/>
         </div>
 
-        <main
-          className={`${darkMode.value ? 'dark' : ''} text-foreground scrollbar-hide`}>
+        <main className="text-foreground scrollbar-hide">
           {/* The navbar itself is always transparent. Under it, the soft
               scroll edge; while the mobile menu is open, the frosted sheet
               fades in over the whole screen, under the edge (earlier in the
