@@ -1,4 +1,4 @@
-import { PropsWithChildren, useCallback, useEffect, useMemo, useState } from "react";
+import { PropsWithChildren, SetStateAction, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { DarkModeContext } from "./dark_mode.ts";
 
 const STORAGE_KEY = "darkMode";
@@ -27,14 +27,36 @@ function getInitialValue() {
   return getSystemPreference();
 }
 
+// How long a theme change fades for; the `theme-changing` rule in index.css
+// uses the same duration.
+const THEME_FADE_MS = 300;
+
 export function DarkModeProvider({ children }: PropsWithChildren) {
   const [value, setValue] = useState(getInitialValue);
+  const fadeEnd = useRef<number | undefined>(undefined);
 
-  useEffect(() => {
+  // Every theme change goes through here. While <html> has `theme-changing`,
+  // index.css gives every element the same colour transition, so the page
+  // fades as one. On their own, HeroUI animates some backgrounds (pressable
+  // cards, buttons) but not the text on them, so masonry cards stayed light
+  // under titles that had already turned light, and the titles vanished.
+  // Changing again mid-fade just turns back from the current colours.
+  const setTheme = useCallback((next: SetStateAction<boolean>) => {
+    const root = document.documentElement;
+    root.classList.add("theme-changing");
+    window.clearTimeout(fadeEnd.current);
+    fadeEnd.current = window.setTimeout(() => root.classList.remove("theme-changing"), THEME_FADE_MS + 50);
+    setValue(next);
+  }, []);
+
+  // a layout effect, so <html> switches in the same frame as <main>
+  useLayoutEffect(() => {
     const root = document.documentElement;
     root.classList.add(value ? "dark" : "light");
     root.classList.remove(value ? "light" : "dark");
+  }, [value]);
 
+  useEffect(() => {
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(value));
     } catch {
@@ -46,7 +68,7 @@ export function DarkModeProvider({ children }: PropsWithChildren) {
     if (!window.matchMedia) return;
 
     const query = window.matchMedia(DARK_MODE_QUERY);
-    const handleChange = (event: MediaQueryListEvent) => setValue(event.matches);
+    const handleChange = (event: MediaQueryListEvent) => setTheme(event.matches);
 
     if (typeof query.addEventListener === "function") {
       query.addEventListener("change", handleChange);
@@ -55,7 +77,7 @@ export function DarkModeProvider({ children }: PropsWithChildren) {
 
     query.addListener(handleChange);
     return () => query.removeListener(handleChange);
-  }, []);
+  }, [setTheme]);
 
   useEffect(() => {
     const handleStorage = (event: StorageEvent) => {
@@ -63,7 +85,7 @@ export function DarkModeProvider({ children }: PropsWithChildren) {
 
       try {
         const nextValue: unknown = JSON.parse(event.newValue);
-        if (typeof nextValue === "boolean") setValue(nextValue);
+        if (typeof nextValue === "boolean") setTheme(nextValue);
       } catch {
         // Ignore invalid values written by other tabs.
       }
@@ -71,11 +93,11 @@ export function DarkModeProvider({ children }: PropsWithChildren) {
 
     window.addEventListener("storage", handleStorage);
     return () => window.removeEventListener("storage", handleStorage);
-  }, []);
+  }, [setTheme]);
 
-  const enable = useCallback(() => setValue(true), []);
-  const disable = useCallback(() => setValue(false), []);
-  const toggle = useCallback(() => setValue((currentValue) => !currentValue), []);
+  const enable = useCallback(() => setTheme(true), [setTheme]);
+  const disable = useCallback(() => setTheme(false), [setTheme]);
+  const toggle = useCallback(() => setTheme((current) => !current), [setTheme]);
   const state = useMemo(
     () => ({ value, enable, disable, toggle }),
     [value, enable, disable, toggle],

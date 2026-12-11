@@ -3,13 +3,14 @@ import axios from "axios";
 import { Response, Shuin } from "../models/gallery.ts";
 import { Card, CardFooter, CardBody, useDisclosure } from "@heroui/react";
 import MasonryImage from "./masonry_image.tsx";
+import useMasonryPositioner, { masonryImageHeight } from "../hooks/useMasonryPositioner.ts";
 import useMediaQuery from "../hooks/useMediaQuery.tsx";
 import { useWindowSize } from "@react-hook/window-size";
 import {
   useContainerPosition,
   useInfiniteLoader,
   useMasonry,
-  usePositioner,
+  useResizeObserver,
   useScroller
 } from "masonic";
 import { useNavigate } from "react-router";
@@ -28,11 +29,12 @@ export default function ShuinMasonry() {
     windowWidth,
     height
   ]);
-  const positioner = usePositioner({
-    width,
-    columnGutter: 8,
-    columnCount: isDesktop ? 4 : 2,
-  });
+  const positioner = useMasonryPositioner(
+    { width, columnGutter: 8, columnCount: isDesktop ? 4 : 2 },
+    shuin,
+    (item, columnWidth) => masonryImageHeight(item.thumb_file, columnWidth),
+  );
+  const resizeObserver = useResizeObserver(positioner);
   const { scrollTop, isScrolling } = useScroller(offset);
 
   useEffect(() => {
@@ -76,6 +78,7 @@ export default function ShuinMasonry() {
 
   return useMasonry({
     positioner,
+    resizeObserver,
     scrollTop,
     isScrolling,
     height,

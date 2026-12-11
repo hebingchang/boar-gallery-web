@@ -5,12 +5,13 @@ import { Card, CardFooter, CardBody, useDisclosure } from "@heroui/react";
 import useMediaQuery from "../hooks/useMediaQuery.tsx";
 import PhotoModal from "../components/photo_modal.tsx";
 import MasonryImage from "./masonry_image.tsx";
+import useMasonryPositioner, { masonryImageHeight } from "../hooks/useMasonryPositioner.ts";
 import { useWindowSize } from "@react-hook/window-size";
 import {
   useContainerPosition,
   useInfiniteLoader,
   useMasonry,
-  usePositioner,
+  useResizeObserver,
   useScroller
 } from "masonic";
 import { useNavigate, useOutletContext } from "react-router";
@@ -36,11 +37,12 @@ export default function PhotoMasonry(props: { prefectureId?: string, cityId?: st
     windowWidth,
     height
   ]);
-  const positioner = usePositioner({
-    width,
-    columnGutter: 8,
-    columnCount: isDesktop ? 3 : 2,
-  });
+  const positioner = useMasonryPositioner(
+    { width, columnGutter: 8, columnCount: isDesktop ? 3 : 2 },
+    photos,
+    (photo, columnWidth) => masonryImageHeight(photo.thumb_file, columnWidth),
+  );
+  const resizeObserver = useResizeObserver(positioner);
   const { scrollTop, isScrolling } = useScroller(offset);
   const query = useMemo(() => ({
     prefecture_id: props.prefectureId && props.prefectureId !== '0' ? props.prefectureId : undefined,
@@ -110,6 +112,7 @@ export default function PhotoMasonry(props: { prefectureId?: string, cityId?: st
 
   const masonry = useMasonry({
     positioner,
+    resizeObserver,
     scrollTop,
     isScrolling,
     height,

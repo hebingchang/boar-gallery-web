@@ -35,7 +35,229 @@
 /*    height: 100%;*/
 /*}*/
 
-.text-logo {
+/*
+  iOS 26-style soft scroll edge behind the navbar: content passing under it
+  is blurred progressively (strongest at the top edge) and washed toward the
+  page background, instead of sitting under a uniformly frosted bar. Each
+  layer blurs twice as much as the one below it and is masked to its own
+  band, so the blur ramps up smoothly. 5rem = the 4rem navbar plus a short
+  fade that ends where page content starts.
+
+  It stays as it is while the mobile menu opens: the menu sheet (below)
+  fades in underneath it.
+*/
+.scroll-edge-soft {
+    position: fixed;
+    inset-inline: 0;
+    top: 0;
+    height: 5rem;
+    pointer-events: none;
+}
+
+.scroll-edge-soft::before,
+.scroll-edge-soft > span {
+    content: '';
+    position: absolute;
+    inset: 0;
+}
+
+/* The tint, under the blur layers: 80% background colour at the top, fading
+   out. A plain colour with a mask rather than a gradient of colours, so it
+   fades with the rest of the page on a theme change (`theme-changing`). The
+   mask sits on this layer only: on .scroll-edge-soft it would make that the
+   backdrop root and the blur layers would see nothing. */
+.scroll-edge-soft::before {
+    background-color: hsl(var(--heroui-background) / 0.8);
+    mask-image: linear-gradient(
+        to bottom,
+        #000 0%,
+        rgb(0 0 0 / 0.9) 20%,
+        rgb(0 0 0 / 0.65) 40%,
+        rgb(0 0 0 / 0.35) 60%,
+        rgb(0 0 0 / 0.1) 80%,
+        transparent 100%
+    );
+}
+
+.scroll-edge-soft > span:nth-child(1) {
+    -webkit-backdrop-filter: blur(0.5px);
+    backdrop-filter: blur(0.5px);
+    mask-image: linear-gradient(to top, transparent 0%, #000 14.3%, #000 28.6%, transparent 42.9%);
+}
+
+.scroll-edge-soft > span:nth-child(2) {
+    -webkit-backdrop-filter: blur(1px);
+    backdrop-filter: blur(1px);
+    mask-image: linear-gradient(to top, transparent 14.3%, #000 28.6%, #000 42.9%, transparent 57.1%);
+}
+
+.scroll-edge-soft > span:nth-child(3) {
+    -webkit-backdrop-filter: blur(2px);
+    backdrop-filter: blur(2px);
+    mask-image: linear-gradient(to top, transparent 28.6%, #000 42.9%, #000 57.1%, transparent 71.4%);
+}
+
+.scroll-edge-soft > span:nth-child(4) {
+    -webkit-backdrop-filter: blur(4px);
+    backdrop-filter: blur(4px);
+    mask-image: linear-gradient(to top, transparent 42.9%, #000 57.1%, #000 71.4%, transparent 85.7%);
+}
+
+.scroll-edge-soft > span:nth-child(5) {
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+    mask-image: linear-gradient(to top, transparent 57.1%, #000 71.4%, #000 85.7%, transparent 100%);
+}
+
+.scroll-edge-soft > span:nth-child(6) {
+    -webkit-backdrop-filter: blur(16px);
+    backdrop-filter: blur(16px);
+    mask-image: linear-gradient(to top, transparent 71.4%, #000 85.7%);
+}
+
+/*
+  Frosted sheet behind the open mobile menu. It covers the whole screen, the
+  transparent navbar included, so the bar and the menu read as one surface.
+  It sits under the soft edge, and only the sheet fades: crossfading it with
+  the edge made the bar flicker, as two half-transparent layers let the page
+  show through more mid-way than either does alone (at the top of the bar,
+  light mode briefly got darker and dark mode lighter, with the photos
+  sharper).
+
+  Content goes in last and out first, so menu text never sits over sharp
+  page text: the rows start once the sheet is mostly opaque (.menu-row), and
+  on close the list fades in 150 ms (root.tsx) while the sheet waits 50 ms
+  before fading. The sheet is not the NavbarMenu list itself, so that the
+  list can still scroll below the bar, not under the brand.
+*/
+:root {
+    /* iOS sheet curve: quick start, long settle */
+    --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.menu-sheet {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    background-color: hsl(var(--heroui-background) / 0.7);
+    -webkit-backdrop-filter: blur(24px) saturate(1.5);
+    backdrop-filter: blur(24px) saturate(1.5);
+    opacity: 0;
+    /* hidden, not just transparent, once faded: no full-screen blur to
+       composite while the page scrolls */
+    visibility: hidden;
+    transition: opacity 250ms var(--ease-sheet) 50ms, visibility 0s linear 300ms;
+}
+
+.menu-sheet[data-open="true"] {
+    opacity: 1;
+    visibility: visible;
+    transition: opacity 300ms var(--ease-sheet);
+}
+
+/* Rows of the open mobile menu settle in from just under the bar, one after
+   another (--row is the row's index, set in root.tsx). On close the whole
+   list fades with the sheet. */
+@keyframes menu-row-in {
+    from {
+        opacity: 0;
+        transform: translateY(-8px);
+    }
+}
+
+@keyframes menu-row-fade-in {
+    from {
+        opacity: 0;
+    }
+}
+
+.menu-row {
+    animation: menu-row-in 350ms var(--ease-sheet) both;
+    animation-delay: calc(90ms + var(--row, 0) * 30ms);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .menu-row {
+        animation-name: menu-row-fade-in;
+    }
+}
+
+/* Below `sm` the bar's language and theme buttons show only while the mobile
+   menu is open (root.tsx). Fade them with the sheet instead of popping:
+   @starting-style gives the fade-in from `display: none`, and
+   allow-discrete keeps them displayed until the fade-out ends. Browsers
+   without these just show and hide them at once. */
+@media (width < 640px) {
+    .bar-menu-item {
+        transition: opacity 300ms var(--ease-sheet), display 300ms allow-discrete;
+    }
+
+    .bar-menu-item.hidden {
+        opacity: 0;
+        transition-duration: 150ms;
+    }
+
+    @starting-style {
+        .bar-menu-item {
+            opacity: 0;
+        }
+    }
+}
+
+/*
+  A theme change fades the whole page as one: for the moment of the change
+  (dark_mode_provider.tsx puts `theme-changing` on <html>), every element gets
+  the same transition of its colours, in place of its own transitions. Opacity
+  too, for the background glows shown only in dark mode; and visibility and
+  display, so what hides meanwhile (the mobile menu closed right after a
+  toggle) still fades out instead of vanishing. 300ms = THEME_FADE_MS.
+
+  Links (<a href>) need a text colour of their own, such as text-foreground,
+  not an inherited one. In Chrome, a link that inherits its colour restarts
+  its transition every frame while its parent fades, so it lags behind. When
+  its children's transitions end, they flash back to the old colour.
+*/
+html.theme-changing,
+html.theme-changing *,
+html.theme-changing *::before,
+html.theme-changing *::after {
+    /* one shorthand: a separate transition-behavior gets reordered before it
+       by the CSS minifier, and the shorthand then resets it */
+    transition:
+        color 300ms ease-in-out,
+        background-color 300ms ease-in-out,
+        border-color 300ms ease-in-out,
+        outline-color 300ms ease-in-out,
+        text-decoration-color 300ms ease-in-out,
+        fill 300ms ease-in-out,
+        stroke 300ms ease-in-out,
+        box-shadow 300ms ease-in-out,
+        opacity 300ms ease-in-out,
+        visibility 300ms ease-in-out allow-discrete,
+        display 300ms ease-in-out allow-discrete !important;
+}
+
+/* like iOS with Reduce Transparency: opaque surfaces, no see-through blur */
+@media (prefers-reduced-transparency: reduce) {
+    .scroll-edge-soft::before {
+        background-color: hsl(var(--heroui-background));
+        mask-image: linear-gradient(to bottom, #000 80%, transparent 100%);
+    }
+
+    .scroll-edge-soft > span {
+        display: none;
+    }
+
+    .menu-sheet {
+        background-color: hsl(var(--heroui-background));
+        -webkit-backdrop-filter: none;
+        backdrop-filter: none;
+    }
+}
+
+/* Not named text-*: HeroUI merges class names with tailwind-merge, which
+   takes text-anything for a text colour and drops the component's own. */
+.wordmark {
     font-family: "Dancing Script Variable", cursive;
     font-optical-sizing: auto;
     font-weight: 700;

@@ -94,7 +94,7 @@ export default function AuthorLogin() {
         <ModalContent>
           <form onSubmit={handleSubmit}>
             <ModalHeader className="flex flex-col items-start gap-1 pb-2">
-              <span className="text-logo text-3xl">Boar Gallery</span>
+              <span className="wordmark text-3xl">Boar Gallery</span>
               <span className="text-small font-normal text-default-500">
                 {t("auth.description")}
               </span>
